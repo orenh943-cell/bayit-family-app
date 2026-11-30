@@ -1,12 +1,12 @@
 // Simple offline shell: network first, fall back to cache.
-const CACHE = 'bayit-v3'
+const CACHE = 'bayit-v4'
 self.addEventListener('install', e => { self.skipWaiting() })
 self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()) })
 self.addEventListener('fetch', e => {
   const req = e.request
   if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return
   e.respondWith(
-    fetch(req).then(res => {
+    fetch(req, req.mode === 'navigate' ? { cache: 'no-cache' } : {}).then(res => {
       const copy = res.clone()
       caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {})
       return res

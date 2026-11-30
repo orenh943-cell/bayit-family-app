@@ -93,7 +93,7 @@ export function Approvals() {
             {over && <p className="alert warn small">הפרס גדול ממה שנשאר בקופת הפרסים.</p>}
             <div className="row gap">
               <button className="btn small primary" onClick={() => act(() => approveCompletion(d, me, c, reward), reward ? `אושר! ${reward.title}` : 'אושר')}>אישור</button>
-              <button className="btn small" onClick={() => act(() => (isShared(chore || {}) ? api.remove('completions', c.id) : api.update('completions', c.id, { status: 'rejected', reviewed_by: me.id })), isShared(chore || {}) ? 'לא אושר. המטלה פתוחה שוב לכולם' : 'סומן כלא אושר')}>לא בוצע</button>
+              <button className="btn small" onClick={() => act(() => api.remove('completions', c.id), 'לא אושר. המטלה חזרה להיות פתוחה')}>לא בוצע ↩</button>
             </div>
           </div>
         )
