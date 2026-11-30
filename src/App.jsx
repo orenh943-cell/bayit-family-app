@@ -8,13 +8,21 @@ import { filterForViewer, isAdmin, isParent, curMonth, START_MONTH } from './log
 // it is reserved once, through the shared budget, and never posted as a separate charge.
 const norm = s => (s || '').trim().replace(/\s+/g, ' ').toLowerCase()
 function linkEnvelopes(d) {
-  const names = (d.envelopes || []).filter(v => v.active !== false).map(v => norm(v.name)).filter(Boolean)
-  if (!names.length) return d
-  const linked = new Set(d.fixed_expenses.filter(f => names.includes(norm(f.title))).map(f => f.id))
-  if (!linked.size) return d
+  const envs = (d.envelopes || []).filter(v => v.active !== false)
+  if (!envs.length) return d
+  // same or overlapping name ("קניות" / "קניות בסופר"), or same category and same amount
+  const match = (f, v) => {
+    const a = norm(f.title), b = norm(v.name)
+    if (a && b && (a === b || (Math.min(a.length, b.length) >= 3 && (a.includes(b) || b.includes(a))))) return true
+    return !!f.category_id && f.category_id === v.category_id && Number(f.amount) === Number(v.amount)
+  }
+  const linkOf = new Map()
+  for (const f of d.fixed_expenses) { if (f.active === false) continue; const v = envs.find(x => match(f, x)); if (v) linkOf.set(f.id, v.name) }
+  if (!linkOf.size) return d
+  const linked = linkOf
   return {
     ...d,
-    fixed_expenses: d.fixed_expenses.map(f => (linked.has(f.id) ? { ...f, active: false, linked_envelope: true } : f)),
+    fixed_expenses: d.fixed_expenses.map(f => (linked.has(f.id) ? { ...f, active: false, linked_envelope: linked.get(f.id) } : f)),
     expenses: d.expenses.filter(e => !linked.has(e.fixed_id)),
   }
 }

@@ -258,6 +258,12 @@ function Fixed() {
           <span>{v.icon} {v.name}<div className="muted small">תקציב משותף · יצא {ils(m.spent)} · {m.left >= 0 ? `נשאר ${ils(m.left)}` : `חריגה ${ils(-m.left)}`}</div></span>
           <Money v={v.amount} />
         </div>) })}
+      {d.fixed_expenses.filter(f => f.linked_envelope).map(f => (
+        <div key={f.id} className="row between line muted">
+          <span>🔗 {f.title}<div className="small">מקושר לתקציב המשותף "{f.linked_envelope}", ולכן לא נספר פעמיים</div></span>
+          <span className="money">{ils(f.amount)}</span>
+        </div>
+      ))}
       {envs.length > 0 && <p className="muted small">תקציבים משותפים נערכים בלשונית "🛒 תקציבים משותפים".</p>}
       <div className="row between split-total"><span>סה"כ בחודש</span><Money v={sum(list, f => f.amount) + sum(envs, v => v.amount)} /></div>
       {edit && <FixedForm f={edit} onClose={() => setEdit(null)} />}
