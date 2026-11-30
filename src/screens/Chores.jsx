@@ -1,0 +1,161 @@
+import { useState } from 'react'
+import { useApp, Modal, Field, Empty, Chips, Avatar } from '../ui.jsx'
+import { api } from '../store.js'
+import { isParent, choreCompletion, periodKey, RECURRENCE, monthKey, ils, settingsOf, householdMonth, num, memberName } from '../logic.js'
+import { approveCompletion } from '../actions.js'
+
+export function ChoreRow({ chore, showWho }) {
+  const { d, me, act } = useApp()
+  const comp = choreCompletion(d, chore)
+  const reward = d.rewards.find(r => r.id === chore.reward_id)
+  const canMark = chore.assigned_to === me.id || isParent(me)
+  const who = d.members.find(m => m.id === chore.assigned_to)
+
+  function done() {
+    return act(() => api.insert('completions', { chore_id: chore.id, member_id: chore.assigned_to, period: periodKey(chore), status: 'pending', month: monthKey() }),
+      isParent(me) ? 'סומן כבוצע' : 'מעולה! ההורים יקבלו בקשה לאשר')
+  }
+  function undo() { return act(() => api.remove('completions', comp.id)) }
+
+  let status
+  if (!comp) status = canMark ? <button className="btn small primary" onClick={done}>בוצע ✓</button> : <span className="pill">לביצוע</span>
+  else if (comp.status === 'pending') status = (
+    <span className="row gap">
+      <span className="pill warn">ממתין לאישור</span>
+      {comp.member_id === me.id && <button className="link small" onClick={undo}>ביטול</button>}
+    </span>
+  )
+  else if (comp.status === 'approved') status = <span className="pill ok">אושר{num(comp.reward_amount) ? ` +${ils(comp.reward_amount)}` : ''}</span>
+  else status = <span className="row gap"><span className="pill bad">לא אושר</span>{canMark && <button className="link small" onClick={undo}>לנסות שוב</button>}</span>
+
+  return (
+    <div className="chore-line">
+      {showWho && <Avatar m={who} size={28} />}
+      <div className="grow">
+        <b>{chore.title}</b>
+        <div className="muted small">{RECURRENCE[chore.recurrence]}{reward ? ` · פרס: ${reward.title}` : ''}{showWho && who ? ` · ${who.name}` : ''}</div>
+      </div>
+      {status}
+    </div>
+  )
+}
+
+export function Approvals() {
+  const { d, me, act } = useApp()
+  const pending = d.completions.filter(c => c.status === 'pending')
+  const [choice, setChoice] = useState({})
+  if (!pending.length) return null
+  const h = householdMonth(d, monthKey())
+  const poolLeft = h.rewardPool - h.rewardsUsed
+
+  return (
+    <section className="card callout">
+      <h2>מחכה לאישור שלך ({pending.length})</h2>
+      <p className="muted small">נשאר בקופת הפרסים החודש: {ils(poolLeft)}</p>
+      {pending.map(c => {
+        const chore = d.chores.find(x => x.id === c.chore_id)
+        const def = d.rewards.find(r => r.id === chore?.reward_id)
+        const sel = choice[c.id] ?? def?.id ?? ''
+        const reward = d.rewards.find(r => r.id === sel)
+        const over = reward && num(reward.amount) > poolLeft
+        return (
+          <div key={c.id} className="approval">
+            <div className="row gap"><Avatar m={d.members.find(m => m.id === c.member_id)} size={28} />
+              <span><b>{memberName(d, c.member_id)}</b> סיים/ה: {chore?.title || 'מטלה'}</span></div>
+            <div className="row gap wrap">
+              <span className="small">לאשר את הפרס?</span>
+              <select value={sel} onChange={e => setChoice({ ...choice, [c.id]: e.target.value })}>
+                <option value="">בלי פרס</option>
+                {d.rewards.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
+              </select>
+            </div>
+            {over && <p className="alert warn small">הפרס גדול ממה שנשאר בקופת הפרסים.</p>}
+            <div className="row gap">
+              <button className="btn small primary" onClick={() => act(() => approveCompletion(d, me, c, reward), reward ? `אושר! ${reward.title}` : 'אושר')}>אישור</button>
+              <button className="btn small" onClick={() => act(() => api.update('completions', c.id, { status: 'rejected', reviewed_by: me.id }), 'סומן כלא אושר')}>לא בוצע</button>
+            </div>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+export default function Chores() {
+  const { d, me, act } = useApp()
+  const [view, setView] = useState('mine')
+  const [editing, setEditing] = useState(null)
+  const parent = isParent(me)
+  const active = d.chores.filter(c => c.active !== false)
+  const mine = active.filter(c => c.assigned_to === me.id)
+  const shown = view === 'mine' ? mine : active
+  const canSeeAll = active.some(c => c.assigned_to !== me.id)
+
+  return (
+    <div className="stack">
+      {parent && <Approvals />}
+      <div className="row between">
+        {canSeeAll ? <Chips options={[{ value: 'mine', label: 'שלי' }, { value: 'all', label: 'כל המשפחה' }]} value={view} onChange={setView} /> : <h2>המטלות שלי</h2>}
+        {parent && <button className="btn primary small" onClick={() => setEditing({})}>＋ מטלה</button>}
+      </div>
+      <section className="card">
+        {shown.length === 0 ? <Empty>{view === 'mine' ? 'אין לך מטלות כרגע 🎉' : 'עוד לא הוגדרו מטלות'}</Empty>
+          : shown.map(c => (
+            <div key={c.id} className="chore-wrap">
+              <ChoreRow chore={c} showWho={view === 'all'} />
+              {parent && <button className="link small" onClick={() => setEditing(c)}>עריכה</button>}
+            </div>
+          ))}
+      </section>
+      {parent && <RewardsInfo />}
+      {editing && <ChoreForm chore={editing} onClose={() => setEditing(null)} />}
+    </div>
+  )
+}
+
+function RewardsInfo() {
+  const { d, go, me } = useApp()
+  const s = settingsOf(d)
+  return (
+    <section className="card">
+      <h2>מאגר הפרסים</h2>
+      <p className="muted small">תקציב פרסים חודשי: {ils(s.reward_pool)}. פרס "לחיסכון" נכנס לקופה האישית של הילד, פרס "לתקציב" מגדיל את התקציב החודשי שלו.</p>
+      {d.rewards.map(r => <div key={r.id} className="row between"><span>🎁 {r.title}</span><span className="muted small">{r.destination === 'savings' ? 'לחיסכון' : 'לתקציב'}</span></div>)}
+      {me.role === 'admin' && <button className="link" onClick={() => go('manage')}>עריכת פרסים בניהול</button>}
+    </section>
+  )
+}
+
+function ChoreForm({ chore, onClose }) {
+  const { d, act } = useApp()
+  const [title, setTitle] = useState(chore.title || '')
+  const [assigned, setAssigned] = useState(chore.assigned_to || d.members.find(m => m.role === 'child')?.id || d.members[0]?.id)
+  const [rec, setRec] = useState(chore.recurrence || 'daily')
+  const [reward, setReward] = useState(chore.reward_id || '')
+
+  async function save(e) {
+    e.preventDefault()
+    const row = { title: title.trim(), assigned_to: assigned, recurrence: rec, reward_id: reward || null, active: true }
+    await act(() => (chore.id ? api.update('chores', chore.id, row) : api.insert('chores', row)), 'המטלה נשמרה')
+    onClose()
+  }
+  return (
+    <Modal title={chore.id ? 'עריכת מטלה' : 'מטלה חדשה'} onClose={onClose}>
+      <form className="stack" onSubmit={save}>
+        <Field label="מה צריך לעשות"><input required value={title} onChange={e => setTitle(e.target.value)} placeholder="לסדר את החדר" /></Field>
+        <div className="field"><span className="field-label">למי</span>
+          <Chips options={d.members.map(m => ({ value: m.id, label: m.name }))} value={assigned} onChange={setAssigned} /></div>
+        <div className="field"><span className="field-label">תדירות</span>
+          <Chips options={Object.entries(RECURRENCE).map(([value, label]) => ({ value, label }))} value={rec} onChange={setRec} /></div>
+        <Field label="פרס על ביצוע">
+          <select value={reward} onChange={e => setReward(e.target.value)}>
+            <option value="">בלי פרס</option>
+            {d.rewards.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
+          </select>
+        </Field>
+        <button className="btn primary wide">שמירה</button>
+        {chore.id && <button type="button" className="btn danger wide" onClick={() => act(() => api.update('chores', chore.id, { active: false }), 'המטלה הוסרה').then(onClose)}>הסרת המטלה</button>}
+      </form>
+    </Modal>
+  )
+}

@@ -1,0 +1,85 @@
+import { api } from './store.js'
+import { monthKey, dateStr, memberMonth, personalFund, settingsOf, householdMonth, num, ils } from './logic.js'
+
+export async function addExpense(d, me, row) {
+  const before = row.member_id ? memberMonth(d, row.member_id, row.month).pct : 0
+  const saved = await api.insert('expenses', { ...row, created_by: me.id })
+  if (row.member_id) {
+    const after = memberMonth({ ...d, expenses: [...d.expenses, saved] }, row.member_id, row.month)
+    const limit = num(settingsOf(d).alert_pct) || 80
+    if (after.pct >= 100 && before < 100) notify('התקציב נגמר', `נשאר ${ils(after.left)} מהתקציב החודשי`)
+    else if (after.pct >= limit && before < limit) notify('מתקרבים לסוף התקציב', `נוצלו ${Math.round(after.pct)}%. נשארו ${ils(after.left)}`)
+  }
+  return saved
+}
+
+export async function notify(title, body) {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return
+    const reg = await navigator.serviceWorker?.getRegistration()
+    if (reg) reg.showNotification(title, { body, icon: './icon-192.png', dir: 'rtl', lang: 'he' })
+    else new Notification(title, { body })
+  } catch { /* notifications unsupported */ }
+}
+
+// Fixed monthly expenses are added automatically once their day of the month arrives.
+export async function applyFixedExpenses(d, me) {
+  const today = new Date(); const m = monthKey(today)
+  let added = 0
+  for (const f of d.fixed_expenses) {
+    if (f.active === false || num(f.day) > today.getDate()) continue
+    if (d.expenses.some(e => e.fixed_id === f.id && e.month === m)) continue
+    const date = dateStr(new Date(today.getFullYear(), today.getMonth(), num(f.day) || 1))
+    try {
+      await api.insert('expenses', { member_id: f.member_id || null, amount: f.amount, category_id: f.category_id, date, month: m, note: f.title, fixed_id: f.id, created_by: me.id })
+      added++
+    } catch { /* already added by another device */ }
+  }
+  return added
+}
+
+export async function ensurePersonalFund(d, member) {
+  const f = personalFund(d, member.id)
+  if (f) return f
+  return api.insert('funds', { name: `החיסכון של ${member.name}`, emoji: '🐷', kind: 'personal', owner_id: member.id, members: [], target: 0 })
+}
+
+export async function approveCompletion(d, me, completion, reward, destination) {
+  const amount = num(reward?.amount)
+  const m = monthKey()
+  let dest = destination || reward?.destination || 'budget'
+  if (amount > 0 && dest === 'savings') {
+    const member = d.members.find(x => x.id === completion.member_id)
+    let fund = personalFund(d, member.id)
+    if (!fund && me.role === 'admin') fund = await ensurePersonalFund(d, member)
+    if (fund) {
+      const chore = d.chores.find(c => c.id === completion.chore_id)
+      await api.insert('fund_tx', { fund_id: fund.id, amount, type: 'reward', source_member: null, member_id: me.id, month: m, note: `פרס: ${chore?.title || ''}` })
+    } else dest = 'budget'
+  }
+  return api.update('completions', completion.id, { status: 'approved', reward_amount: amount, destination: amount ? dest : null, month: m, reviewed_by: me.id })
+}
+
+// Month close: each member's unused budget goes to their personal savings,
+// and the household's leftover (plus unused reward pool) can go to a shared fund.
+export async function closeMonth(d, me, month, sharedFundId) {
+  const results = []
+  for (const member of d.members) {
+    const mm = memberMonth(d, member.id, month)
+    if (mm.available <= 0 && mm.spent <= 0) continue
+    if (mm.left > 0) {
+      const fund = await ensurePersonalFund(d, member)
+      if (!d.funds.some(f => f.id === fund.id)) d = { ...d, funds: [...d.funds, fund] }
+      await api.insert('fund_tx', { fund_id: fund.id, amount: Math.round(mm.left * 100) / 100, type: 'leftover', source_member: member.id, member_id: me.id, month, note: 'יתרת תקציב' })
+    }
+    await api.insert('month_closes', { month, member_id: member.id, amount: mm.left })
+    results.push({ member, left: mm.left })
+  }
+  const h = householdMonth(d, month)
+  const householdLeft = h.free + Math.max(0, h.rewardPool - h.rewardsUsed)
+  if (sharedFundId && householdLeft > 0) {
+    await api.insert('fund_tx', { fund_id: sharedFundId, amount: Math.round(householdLeft * 100) / 100, type: 'leftover', source_member: null, member_id: me.id, month, note: 'יתרת הבית' })
+  }
+  await api.insert('month_closes', { month, member_id: null, amount: householdLeft })
+  return { results, householdLeft }
+}
