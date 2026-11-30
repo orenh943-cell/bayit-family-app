@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MODE, api, supabase, setFamily, demoPrefs, resetDemo } from './store.js'
-import { filterForViewer, isAdmin, isParent, monthKey } from './logic.js'
+import { filterForViewer, isAdmin, isParent, curMonth } from './logic.js'
 import { applyFixedExpenses } from './actions.js'
 import { Ctx, Avatar, useToast } from './ui.jsx'
 import Auth, { Onboard } from './screens/Auth.jsx'
@@ -73,7 +73,7 @@ export default function App() {
   if (!raw) return <div className="splash">טוען…</div>
   if (!me) return <Onboard onDone={reload} />
 
-  const ctx = { d, raw, me, act, reload, toast: showToast, month: monthKey(), go: setTab }
+  const ctx = { d, raw, me, act, reload, toast: showToast, month: curMonth(), go: setTab }
   const tabs = TABS.filter(t => !t.admin || isAdmin(me))
   const pending = isParent(me) ? d.completions.filter(c => c.status === 'pending').length : 0
 

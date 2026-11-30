@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp, Modal, Field, MoneyInput, Money, Empty, Chips, Avatar } from '../ui.jsx'
 import { api, MODE } from '../store.js'
-import { ROLE_NAMES, vis, budgetFor, householdMonth, memberMonth, settingsOf, prevMonth, monthName, ils, num, sum, categoryOf } from '../logic.js'
+import { START_MONTH, ROLE_NAMES, vis, budgetFor, householdMonth, memberMonth, settingsOf, prevMonth, monthName, ils, num, sum, categoryOf } from '../logic.js'
 import { closeMonth, ensurePersonalFund } from '../actions.js'
 
 export function shareInvite(m) {
@@ -312,7 +312,7 @@ function CatForm({ c, onClose }) {
 function CloseSection() {
   const { d, month } = useApp()
   const [m, setM] = useState(null)
-  const months = [prevMonth(month), prevMonth(prevMonth(month))]
+  const months = [prevMonth(month), prevMonth(prevMonth(month))].filter(x => !START_MONTH || x >= START_MONTH)
   return (
     <section className="card">
       <h2>סגירת חודש</h2>

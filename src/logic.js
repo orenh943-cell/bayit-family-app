@@ -3,6 +3,10 @@ const pad = n => String(n).padStart(2, '0')
 export const monthKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
 export const dateStr = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 export function weekKey(d = new Date()) { const s = new Date(d); s.setDate(d.getDate() - d.getDay()); return 'w' + dateStr(s) }
+import { START_MONTH } from './config.js'
+export { START_MONTH }
+export const clampMonth = m => (START_MONTH && m < START_MONTH ? START_MONTH : m)
+export const curMonth = () => clampMonth(monthKey())
 export function prevMonth(m) { const [y, mm] = m.split('-').map(Number); return monthKey(new Date(y, mm - 2, 1)) }
 export function nextMonth(m) { const [y, mm] = m.split('-').map(Number); return monthKey(new Date(y, mm, 1)) }
 export const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']

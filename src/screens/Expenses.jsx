@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useApp, Modal, Field, MoneyInput, Money, Empty, Chips, Avatar } from '../ui.jsx'
 import { api } from '../store.js'
-import { visibleMembers, canSeeHousehold, isAdmin, monthKey, dateStr, prevMonth, nextMonth, monthName, sum, ils,
+import { visibleMembers, canSeeHousehold, isAdmin, monthKey, clampMonth, START_MONTH, dateStr, prevMonth, nextMonth, monthName, sum, ils,
   categoryOf, memberName, num } from '../logic.js'
 import { addExpense } from '../actions.js'
 import { compressImage, scanReceipt } from '../receipt.js'
@@ -34,7 +34,7 @@ export default function Expenses() {
   return (
     <div className="stack">
       <div className="month-nav">
-        <button className="icon-btn" onClick={() => setMonth(prevMonth(month))} aria-label="חודש קודם">›</button>
+        <button className="icon-btn" onClick={() => setMonth(prevMonth(month))} disabled={!!START_MONTH && month <= START_MONTH} aria-label="חודש קודם">›</button>
         <b>{monthName(month)}</b>
         <button className="icon-btn" onClick={() => setMonth(nextMonth(month))} disabled={month >= thisMonth} aria-label="חודש הבא">‹</button>
       </div>
@@ -127,7 +127,7 @@ export function ExpenseForm({ onClose }) {
     try {
       await act(() => addExpense(d, me, {
         member_id: memberId || null, amount: num(amount), category_id: categoryId || d.categories.find(c => c.name === 'אחר')?.id || null,
-        date, month: monthKey(new Date(date)), note: note.trim() || null, receipt,
+        date, month: clampMonth(monthKey(new Date(date))), note: note.trim() || null, receipt,
       }), 'ההוצאה נשמרה')
       onClose()
     } finally { setBusy(false) }

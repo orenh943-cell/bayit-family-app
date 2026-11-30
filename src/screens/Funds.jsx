@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp, Modal, Field, MoneyInput, Money, Empty, Progress, Chips, Avatar } from '../ui.jsx'
 import { api } from '../store.js'
-import { fundBalance, memberMonth, isAdmin, isParent, monthKey, ils, num, memberName, monthName } from '../logic.js'
+import { fundBalance, memberMonth, isAdmin, isParent, curMonth as monthKey, ils, num, memberName, monthName } from '../logic.js'
 
 const TX_NAMES = { deposit: 'הפקדה', leftover: 'יתרה מסוף חודש', reward: 'פרס על מטלה', withdraw: 'משיכה' }
 

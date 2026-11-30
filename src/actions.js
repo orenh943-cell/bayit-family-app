@@ -1,5 +1,5 @@
 import { api } from './store.js'
-import { monthKey, dateStr, memberMonth, personalFund, settingsOf, householdMonth, num, ils } from './logic.js'
+import { monthKey, curMonth, START_MONTH, dateStr, memberMonth, personalFund, settingsOf, householdMonth, num, ils } from './logic.js'
 
 export async function addExpense(d, me, row) {
   const before = row.member_id ? memberMonth(d, row.member_id, row.month).pct : 0
@@ -25,6 +25,7 @@ export async function notify(title, body) {
 // Fixed monthly expenses are added automatically once their day of the month arrives.
 export async function applyFixedExpenses(d, me) {
   const today = new Date(); const m = monthKey(today)
+  if (START_MONTH && m < START_MONTH) return 0
   let added = 0
   for (const f of d.fixed_expenses) {
     if (f.active === false || num(f.day) > today.getDate()) continue
@@ -46,7 +47,7 @@ export async function ensurePersonalFund(d, member) {
 
 export async function approveCompletion(d, me, completion, reward, destination) {
   const amount = num(reward?.amount)
-  const m = monthKey()
+  const m = curMonth()
   let dest = destination || reward?.destination || 'budget'
   if (amount > 0 && dest === 'savings') {
     const member = d.members.find(x => x.id === completion.member_id)

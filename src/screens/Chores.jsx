@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp, Modal, Field, Empty, Chips, Avatar } from '../ui.jsx'
 import { api } from '../store.js'
-import { isParent, choreCompletion, periodKey, RECURRENCE, monthKey, ils, settingsOf, householdMonth, num, memberName } from '../logic.js'
+import { isParent, choreCompletion, periodKey, RECURRENCE, curMonth as monthKey, ils, settingsOf, householdMonth, num, memberName } from '../logic.js'
 import { approveCompletion } from '../actions.js'
 
 export function ChoreRow({ chore, showWho }) {

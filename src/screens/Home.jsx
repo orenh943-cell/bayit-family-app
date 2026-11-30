@@ -6,7 +6,7 @@ import { Approvals, ChoreRow } from './Chores.jsx'
 import { CloseMonth, FixedForm } from './Manage.jsx'
 import { Modal, MoneyInput } from '../ui.jsx'
 import { api } from '../store.js'
-import { dateStr } from '../logic.js'
+import { dateStr, START_MONTH } from '../logic.js'
 
 export default function Home() {
   const { d, me, month, go } = useApp()
@@ -19,7 +19,7 @@ export default function Home() {
     .filter(c => !(c.recurrence === 'once' && choreCompletion(d, c)?.status === 'approved'))
   const myFunds = d.funds.filter(f => f.owner_id === me.id || (f.members || []).includes(me.id))
   const pm = prevMonth(month)
-  const needsClose = isAdmin(me) && !d.month_closes.some(c => c.month === pm && !c.member_id)
+  const needsClose = isAdmin(me) && (!START_MONTH || pm >= START_MONTH) && !d.month_closes.some(c => c.month === pm && !c.member_id)
 
   return (
     <div className="stack">
