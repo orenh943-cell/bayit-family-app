@@ -1,6 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MODE, api, supabase, setFamily, demoPrefs, resetDemo } from './store.js'
-import { filterForViewer, isAdmin, isParent, curMonth } from './logic.js'
+import { filterForViewer, isAdmin, isParent, curMonth, START_MONTH } from './logic.js'
+
+// Anything entered before the start month (e.g. set up in November) counts as the start month,
+// so nothing the family entered disappears. Nothing is changed in the database.
+function normalizeMonths(d) {
+  if (!START_MONTH) return d
+  const fix = rows => (rows || []).map(r => (r.month && r.month < START_MONTH ? { ...r, month: START_MONTH } : r))
+  const out = { ...d }
+  for (const t of ['incomes', 'expenses', 'completions', 'fund_tx']) out[t] = fix(d[t])
+  // budgets: keep one row per member for the start month, preferring a row saved for it
+  const seen = new Set()
+  out.budgets = fix([...(d.budgets || [])].sort((a, b) => (b.month || '').localeCompare(a.month || '')))
+    .filter(b => { const k = b.member_id + b.month; if (seen.has(k)) return false; seen.add(k); return true })
+  out.month_closes = (d.month_closes || []).filter(c => !c.month || c.month >= START_MONTH)
+  return out
+}
 import { applyFixedExpenses } from './actions.js'
 import { Ctx, Avatar, useToast } from './ui.jsx'
 import Auth, { Onboard } from './screens/Auth.jsx'
@@ -36,7 +51,7 @@ export default function App() {
   }, [])
 
   const reload = useCallback(async () => {
-    try { setRaw(await api.loadAll()); setError(null) } catch (e) { setError(e.message) }
+    try { setRaw(normalizeMonths(await api.loadAll())); setError(null) } catch (e) { setError(e.message) }
   }, [])
 
   useEffect(() => { if (session) reload() }, [session, reload])
