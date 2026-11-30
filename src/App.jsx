@@ -51,10 +51,13 @@ export default function App() {
   useEffect(() => { if (me) setFamily(me.family_id) }, [me])
 
   // Admin's device adds this month's fixed expenses when their day arrives.
+  // Runs on every data change, so a fixed expense added today is posted right away.
   useEffect(() => {
     if (!raw || !isAdmin(me) || fixedRan.current) return
     fixedRan.current = true
-    applyFixedExpenses(raw, me).then(n => { if (n) { showToast(`נוספו ${n} הוצאות קבועות לחודש`); reload() } })
+    applyFixedExpenses(raw, me)
+      .then(n => { if (n) { showToast(`נרשמו ${n} הוצאות קבועות לחודש`); return reload() } })
+      .finally(() => { fixedRan.current = false })
   }, [raw, me, reload, showToast])
 
   const d = useMemo(() => (raw && me ? filterForViewer(raw, me) : null), [raw, me])
@@ -96,7 +99,7 @@ export default function App() {
         {MODE === 'demo' && (
           <div className="demo-bar">
             מצב הדגמה: הנתונים נשמרים רק במכשיר הזה.
-            <button className="link" onClick={() => { resetDemo(); fixedRan.current = false; reload() }}>איפוס</button>
+            <button className="link" onClick={() => { resetDemo(); reload() }}>איפוס</button>
           </div>
         )}
         <main className="main">

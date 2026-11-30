@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp, Progress, Money, Avatar, Empty } from '../ui.jsx'
 import { memberMonth, householdMonth, visibleMembers, canSeeHousehold, canSeeIncomes, settingsOf, isParent, isAdmin,
-  fundBalance, prevMonth, monthName, ils, num, choreCompletion } from '../logic.js'
+  fundBalance, prevMonth, monthName, ils, num, choreCompletion, categoryOf, memberName } from '../logic.js'
 import { Approvals, ChoreRow } from './Chores.jsx'
 import { CloseMonth } from './Manage.jsx'
 
@@ -75,6 +75,7 @@ export default function Home() {
       )}
 
       {canSeeHousehold(me) && <HouseholdCard />}
+      {canSeeHousehold(me) && <FixedCard />}
 
       <section className="card">
         <div className="row between"><h2>הקופות שלי</h2><button className="link" onClick={() => go('funds')}>הכול</button></div>
@@ -99,17 +100,41 @@ export default function Home() {
 function HouseholdCard() {
   const { d, me, month } = useApp()
   const h = householdMonth(d, month)
+  const fixedExp = d.expenses.filter(e => e.fixed_id && e.month === month)
+  const fixedPosted = fixedExp.reduce((a, e) => a + num(e.amount), 0)
+  const fixedPostedHome = fixedExp.filter(e => !e.member_id).reduce((a, e) => a + num(e.amount), 0)
   return (
     <section className="card">
       <h2>תמונת מצב של הבית</h2>
       <div className="grid2">
         {canSeeIncomes(me) && <Stat label="הכנסות החודש" v={h.income} />}
         <Stat label="תקציבים לבני המשפחה" v={h.memberBudgets} />
-        <Stat label="הוצאות הבית (כולל קבועות)" v={h.householdExp} />
+        <Stat label="הוצאות קבועות" v={fixedPosted} sub={fixedPosted < h.fixedPlanned ? `מתוך ${ils(h.fixedPlanned)} החודש` : null} />
+        <Stat label="הוצאות בית אחרות" v={h.householdExp - fixedPostedHome} />
         <Stat label="קופת פרסים" v={h.rewardPool - h.rewardsUsed} sub={`מתוך ${ils(h.rewardPool)}`} />
         {canSeeIncomes(me) && <Stat label="פנוי כרגע" v={h.free} accent />}
         {canSeeIncomes(me) && <Stat label="צפי פנוי לסוף החודש" v={h.plannedFree - Math.max(0, h.householdExp - h.fixedPlanned)} />}
       </div>
+    </section>
+  )
+}
+
+function FixedCard() {
+  const { d, me, month, go } = useApp()
+  const list = d.fixed_expenses.filter(f => f.active !== false).sort((a, b) => num(a.day) - num(b.day))
+  if (!list.length) return null
+  const posted = f => d.expenses.some(e => e.fixed_id === f.id && e.month === month)
+  const total = list.reduce((a, f) => a + num(f.amount), 0)
+  return (
+    <section className="card">
+      <div className="row between"><h2>הוצאות קבועות החודש</h2>{isAdmin(me) && <button className="link" onClick={() => go('manage')}>עריכה</button>}</div>
+      {list.map(f => (
+        <div key={f.id} className="row between line">
+          <span>{categoryOf(d, f.category_id).icon} {f.title}<div className="muted small">{posted(f) ? '✓ נרשם' : `יירשם ב-${f.day} לחודש`}{f.member_id ? ` · ${memberName(d, f.member_id)}` : ''}</div></span>
+          <Money v={f.amount} />
+        </div>
+      ))}
+      <div className="row between split-total"><span>סה"כ</span><Money v={total} /></div>
     </section>
   )
 }
