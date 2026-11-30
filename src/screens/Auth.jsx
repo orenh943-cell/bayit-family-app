@@ -21,7 +21,7 @@ export default function Auth() {
   return (
     <div className="auth">
       <img src="./icon.svg" alt="" width="72" height="72" />
-      <h1>הבית שלנו</h1>
+      <h1>החלפונים</h1>
       <p className="muted">תקציב, מטלות וקופות לכל המשפחה</p>
       <form className="card" onSubmit={submit}>
         <Field label="אימייל"><input type="email" dir="ltr" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" /></Field>
