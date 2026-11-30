@@ -1,5 +1,5 @@
 import { api } from './store.js'
-import { monthKey, curMonth, START_MONTH, dateStr, memberMonth, personalFund, settingsOf, householdMonth, num, ils } from './logic.js'
+import { monthKey, curMonth, START_MONTH, periodKey, dateStr, memberMonth, personalFund, settingsOf, householdMonth, num, ils } from './logic.js'
 
 export async function addExpense(d, me, row) {
   const before = row.member_id ? memberMonth(d, row.member_id, row.month).pct : 0
@@ -59,6 +59,13 @@ export async function approveCompletion(d, me, completion, reward, destination) 
     } else dest = 'budget'
   }
   return api.update('completions', completion.id, { status: 'approved', reward_amount: amount, destination: amount ? dest : null, month: m, reviewed_by: me.id })
+}
+
+// A parent did the chore: nobody gets the reward, and its amount is taken out of this month's reward pool.
+export async function parentDid(d, me, chore) {
+  const reward = d.rewards.find(r => r.id === chore.reward_id)
+  const row = await api.insert('completions', { chore_id: chore.id, member_id: me.id, period: periodKey(chore), status: 'pending', month: curMonth() })
+  return api.update('completions', row.id, { status: 'approved', reward_amount: num(reward?.amount), destination: 'forfeit', reviewed_by: me.id })
 }
 
 // Month close: each member's unused budget goes to their personal savings,

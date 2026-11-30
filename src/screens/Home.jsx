@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp, Progress, Money, Avatar, Empty } from '../ui.jsx'
 import { memberMonth, householdMonth, visibleMembers, canSeeHousehold, canSeeIncomes, settingsOf, isParent, isAdmin,
   fundBalance, prevMonth, monthName, ils, num, choreCompletion, categoryOf, memberName, choreFor } from '../logic.js'
-import { Approvals, ChoreRow } from './Chores.jsx'
+import { Approvals, ChoreRow, MissedRewards } from './Chores.jsx'
 import { CloseMonth, FixedForm } from './Manage.jsx'
 import { Modal, MoneyInput } from '../ui.jsx'
 import { api } from '../store.js'
@@ -52,6 +52,7 @@ export default function Home() {
 
       {isParent(me) && <Approvals />}
 
+      {!isParent(me) && <MissedRewards />}
       {myChores.length > 0 && (
         <section className="card">
           <div className="row between"><h2>המטלות שלי</h2><button className="link" onClick={() => go('chores')}>הכול</button></div>

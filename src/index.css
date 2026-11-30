@@ -141,3 +141,5 @@ h1 { font-size: 1.45rem; } h2 { font-size: 1.08rem; } h3 { font-size: 1rem; }
 .stat.clickable { border: 1px solid var(--brand); text-align: inherit; cursor: pointer; font: inherit; color: inherit; }
 .stat.clickable .small { color: var(--brand); }
 .member-line .grow > .pill { align-self: flex-start; }
+.missed { border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); background: color-mix(in srgb, var(--bad) 6%, var(--card)); }
+.end { justify-content: flex-end; }

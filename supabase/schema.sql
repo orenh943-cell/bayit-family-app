@@ -287,7 +287,7 @@ create policy cho_read on chores for select using (family_id = my_family()
 create policy cho_write on chores for all using (family_id = my_family() and is_parent()) with check (family_id = my_family() and is_parent());
 
 create policy com_read on completions for select using (family_id = my_family()
-  and (is_parent() or can_see_member(member_id)
+  and (is_parent() or can_see_member(member_id) or destination = 'forfeit'
        or exists (select 1 from chores c where c.id = chore_id and c.assignees ? my_member_id()::text)));
 create policy com_insert on completions for insert with check (family_id = my_family() and status = 'pending' and (member_id = my_member_id() or is_parent()));
 create policy com_update on completions for update using (family_id = my_family() and is_parent());

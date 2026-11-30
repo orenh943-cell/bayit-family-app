@@ -47,7 +47,7 @@ export function filterForViewer(d, me) {
     fixed_expenses: canSeeHousehold(me) ? d.fixed_expenses : [],
     expenses: d.expenses.filter(e => (e.member_id ? canSeeMember(me, e.member_id) : canSeeHousehold(me))),
     chores: d.chores.filter(c => canSeeChore(me, c)),
-    completions: d.completions.filter(c => isParent(me) || canSeeMember(me, c.member_id) || d.chores.some(ch => ch.id === c.chore_id && (ch.assignees || []).includes(me.id))),
+    completions: d.completions.filter(c => isParent(me) || canSeeMember(me, c.member_id) || c.destination === 'forfeit' || d.chores.some(ch => ch.id === c.chore_id && (ch.assignees || []).includes(me.id))),
     funds,
     fund_tx: d.fund_tx.filter(t => fundIds.has(t.fund_id)),
   }

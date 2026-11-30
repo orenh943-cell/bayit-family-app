@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp, Modal, Field, Empty, Chips, Avatar } from '../ui.jsx'
 import { api } from '../store.js'
 import { isParent, choreCompletion, periodKey, RECURRENCE, curMonth as monthKey, ils, settingsOf, householdMonth, num, memberName, isShared, choreFor } from '../logic.js'
-import { approveCompletion } from '../actions.js'
+import { approveCompletion, parentDid } from '../actions.js'
 
 export function ChoreRow({ chore, showWho }) {
   const { d, me, act } = useApp()
@@ -22,7 +22,15 @@ export function ChoreRow({ chore, showWho }) {
   function undo() { return act(() => api.remove('completions', comp.id)) }
 
   let status
-  if (!comp) status = canMark ? <button className="btn small primary" onClick={done}>בוצע ✓</button> : <span className="pill">לביצוע</span>
+  const iDid = () => act(() => parentDid(d, me, chore), reward ? `נרשם. ${ils(reward.amount)} יצאו מקופת הפרסים` : 'נרשם שההורים עשו')
+  if (!comp) status = (
+    <span className="row gap wrap end">
+      {canMark && <button className="btn small primary" onClick={done}>בוצע ✓</button>}
+      {!canMark && !isParent(me) && <span className="pill">לביצוע</span>}
+      {isParent(me) && <button className="btn small" onClick={iDid} title="ההורים עשו את המטלה במקום הילדים">🙋 אני עשיתי</button>}
+    </span>
+  )
+  else if (comp.destination === 'forfeit') status = <span className="pill bad">{memberName(d, comp.member_id)} עשה/תה{num(comp.reward_amount) ? ` · ${ils(comp.reward_amount)} הלכו` : ''}</span>
   else if (shared && comp.member_id !== me.id && !isParent(me)) status = <span className="pill">{memberName(d, comp.member_id)} כבר ביצע/ה</span>
   else if (comp.status === 'pending') status = (
     <span className="row gap">
@@ -86,6 +94,28 @@ export function Approvals() {
   )
 }
 
+// Rewards the kids missed because a parent did their chore.
+export function MissedRewards() {
+  const { d, me, month } = useApp()
+  const list = d.completions.filter(c => c.destination === 'forfeit' && c.month === month)
+    .map(c => ({ c, chore: d.chores.find(x => x.id === c.chore_id) }))
+    .filter(({ chore }) => isParent(me) || (chore && choreFor(chore, me.id)))
+  if (!list.length) return null
+  const total = list.reduce((a, { c }) => a + num(c.reward_amount), 0)
+  return (
+    <section className="card missed">
+      <div className="row between"><h2>💸 {isParent(me) ? 'פרסים שהילדים פספסו' : 'פרסים שפספסת'} החודש</h2><b className="neg money">{ils(total)}</b></div>
+      {!isParent(me) && <p className="small">את המטלות האלה ההורים עשו במקומך. בפעם הבאה הכסף יכול להיות שלך! 💪</p>}
+      {list.map(({ c, chore }) => (
+        <div key={c.id} className="row between line">
+          <span>{chore?.title || 'מטלה'}<div className="muted small">{memberName(d, c.member_id)} עשה/תה את זה</div></span>
+          <span className="money neg">{ils(c.reward_amount)}</span>
+        </div>
+      ))}
+    </section>
+  )
+}
+
 export default function Chores() {
   const { d, me, act } = useApp()
   const [view, setView] = useState(isParent(me) ? 'all' : 'mine')
@@ -99,6 +129,7 @@ export default function Chores() {
   return (
     <div className="stack">
       {parent && <Approvals />}
+      <MissedRewards />
       <div className="row between">
         {canSeeAll ? <Chips options={[{ value: 'mine', label: 'שלי' }, { value: 'all', label: 'כל המשפחה' }]} value={view} onChange={setView} /> : <h2>המטלות שלי</h2>}
         {parent && <button className="btn primary small" onClick={() => setEditing({})}>＋ מטלה</button>}
