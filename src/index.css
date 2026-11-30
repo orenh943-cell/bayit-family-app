@@ -140,3 +140,4 @@ h1 { font-size: 1.45rem; } h2 { font-size: 1.08rem; } h3 { font-size: 1rem; }
 .auth-photo { width: 140px; height: 140px; border-radius: 50%; object-fit: cover; border: 4px solid var(--card); box-shadow: var(--shadow); }
 .stat.clickable { border: 1px solid var(--brand); text-align: inherit; cursor: pointer; font: inherit; color: inherit; }
 .stat.clickable .small { color: var(--brand); }
+.member-line .grow > .pill { align-self: flex-start; }

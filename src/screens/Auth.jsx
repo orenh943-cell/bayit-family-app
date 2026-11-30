@@ -21,11 +21,13 @@ function niceError(msg) {
   return msg
 }
 
+const urlCode = (() => { try { return (new URLSearchParams(location.search).get('code') || '').toUpperCase() } catch { return '' } })()
+
 export default function Auth() {
-  const [mode, setMode] = useState('in') // in | kid | up
+  const [mode, setMode] = useState(urlCode ? 'kid' : 'in') // in | kid | up
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(urlCode)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -80,7 +82,7 @@ export default function Auth() {
 }
 
 export function Onboard({ onDone }) {
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(urlCode)
   const [family, setFamily] = useState('')
   const [name, setName] = useState('')
   const [msg, setMsg] = useState(null)

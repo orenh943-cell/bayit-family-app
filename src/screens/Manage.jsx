@@ -4,6 +4,14 @@ import { api, MODE } from '../store.js'
 import { ROLE_NAMES, vis, budgetFor, householdMonth, memberMonth, settingsOf, prevMonth, monthName, ils, num, sum, categoryOf } from '../logic.js'
 import { closeMonth, ensurePersonalFund } from '../actions.js'
 
+export function shareInvite(m) {
+  const base = location.origin + location.pathname
+  const link = `${base}?code=${m.invite_code}`
+  const text = `היי ${m.name}! הוזמנת לאפליקציה המשפחתית "החלפונים" 🏠\nפותחים את הקישור, לוחצים "הרשמה עם קוד", בוחרים שם משתמש וסיסמה.\nקוד ההזמנה שלך: ${m.invite_code}\n${link}`
+  if (navigator.share) return navigator.share({ title: 'הזמנה להחלפונים', text }).catch(() => {})
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank')
+}
+
 const COLORS = ['#2f6f5e', '#b55a7a', '#6a5acd', '#d9822b', '#2b7bb9', '#8a6d3b', '#c0392b', '#16a085']
 
 export default function Manage() {
@@ -40,7 +48,7 @@ function Members() {
             <b>{m.name}</b> <span className="pill">{ROLE_NAMES[m.role]}</span>
             <div className="muted small">תקציב חודשי {ils(m.default_budget)} · {m.invite_code ? `קוד הזמנה: ${m.invite_code}` : 'מחובר'}</div>
           </div>
-          <span className="muted">›</span>
+          {m.invite_code ? <span className="btn small primary" role="button" onClick={e => { e.stopPropagation(); shareInvite(m) }}>📤 שליחת הזמנה</span> : <span className="muted">›</span>}
         </button>
       ))}
       {edit && <MemberForm member={edit} onClose={() => setEdit(null)} />}
@@ -97,7 +105,7 @@ function MemberForm({ member, onClose }) {
               <span className="hint">משתתפי קופה משותפת רואים אותה אוטומטית.</span></div>}
           </div>
         )}
-        {member.invite_code && <p className="note">קוד הזמנה: <b dir="ltr">{member.invite_code}</b></p>}
+        {member.invite_code && <div className="note row between gap"><span>קוד הזמנה: <b dir="ltr">{member.invite_code}</b></span><button type="button" className="btn small primary" onClick={() => shareInvite(member)}>📤 שליחה</button></div>}
         <button className="btn primary wide">שמירה</button>
         {member.id && !isMe && <button type="button" className="btn danger wide" onClick={() => { if (confirm(`להסיר את ${member.name}? כל הנתונים שלו יימחקו.`)) act(() => api.remove('members', member.id), 'הוסר').then(onClose) }}>הסרה מהמשפחה</button>}
       </form>
