@@ -5,6 +5,10 @@
   --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(0,0,0,.04);
   color-scheme: light;
 }
+:root[data-theme="dark"] {
+    --bg: #141917; --card: #1d2421; --ink: #e9efec; --muted: #9aa6a1; --line: #2c3531;
+    --brand: #4fa58b; --brand-ink: #0d1412; --brand-soft: #22332d; --shadow: none; color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #141917; --card: #1d2421; --ink: #e9efec; --muted: #9aa6a1; --line: #2c3531;
