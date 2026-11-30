@@ -66,7 +66,7 @@ export default function App() {
 
   if (MODE === 'cloud' && session === undefined) return <div className="splash">טוען…</div>
   if (MODE === 'cloud' && !session) return <Auth />
-  if (error) return <div className="splash">שגיאה בטעינת הנתונים<br /><small>{error}</small><button className="btn" onClick={reload}>נסה שוב</button></div>
+  if (error) return <div className="splash">{/schema cache|does not exist|relation/i.test(error) ? 'בסיס הנתונים עוד לא הוגדר. צריך להריץ את קובץ ההגדרה ב-Supabase (SQL Editor).' : 'שגיאה בטעינת הנתונים'}<br /><small>{error}</small><button className="btn" onClick={reload}>נסה שוב</button></div>
   if (!raw) return <div className="splash">טוען…</div>
   if (!me) return <Onboard onDone={reload} />
 
