@@ -33,6 +33,7 @@ export function canSeeFund(me, f) {
 }
 export const isShared = c => (c.assignees || []).length > 0
 export const choreFor = (c, id) => c.assigned_to === id || (c.assignees || []).includes(id)
+export function canUseEnvelope(me, e) { return isAdmin(me) || (e.members || []).includes(me.id) }
 export function canSeeChore(me, c) { return isParent(me) || choreFor(c, me.id) || vis(me).chores === 'all' }
 
 // Same rules the database enforces with RLS; applied here too so demo mode behaves identically.
@@ -45,7 +46,9 @@ export function filterForViewer(d, me) {
     incomes: canSeeIncomes(me) ? d.incomes : [],
     budgets: d.budgets.filter(b => canSeeMember(me, b.member_id)),
     fixed_expenses: canSeeHousehold(me) ? d.fixed_expenses : [],
-    expenses: d.expenses.filter(e => (e.member_id ? canSeeMember(me, e.member_id) : canSeeHousehold(me))),
+    envelopes: (d.envelopes || []).filter(e => canUseEnvelope(me, e)),
+    expenses: d.expenses.filter(e => (e.member_id ? canSeeMember(me, e.member_id) : canSeeHousehold(me))
+      || (e.envelope_id && (d.envelopes || []).some(v => v.id === e.envelope_id && canUseEnvelope(me, v)))),
     chores: d.chores.filter(c => canSeeChore(me, c)),
     completions: d.completions.filter(c => isParent(me) || canSeeMember(me, c.member_id) || c.destination === 'forfeit' || d.chores.some(ch => ch.id === c.chore_id && (ch.assignees || []).includes(me.id))),
     funds,
@@ -65,7 +68,7 @@ export function budgetFor(d, memberId, month) {
 export function memberMonth(d, memberId, month) {
   const base = budgetFor(d, memberId, month)
   const rewards = sum(d.completions.filter(c => c.member_id === memberId && c.status === 'approved' && c.destination === 'budget' && c.month === month), c => c.reward_amount)
-  const expenses = d.expenses.filter(e => e.member_id === memberId && e.month === month)
+  const expenses = d.expenses.filter(e => e.member_id === memberId && e.month === month && !e.envelope_id)
   const spentExp = sum(expenses, e => e.amount)
   const deposits = sum(d.fund_tx.filter(t => t.source_member === memberId && t.month === month && (t.type === 'deposit' || t.type === 'leftover')), t => t.amount)
   const available = base + rewards
@@ -81,12 +84,25 @@ export function householdMonth(d, month) {
   const memberBudgets = sum(d.members, m => budgetFor(d, m.id, month))
   const rewardPool = num(s.reward_pool)
   const rewardsUsed = sum(d.completions.filter(c => c.status === 'approved' && c.month === month), c => c.reward_amount)
-  const householdExp = sum(d.expenses.filter(e => !e.member_id && e.month === month), e => e.amount)
+  const householdExp = sum(d.expenses.filter(e => !e.member_id && !e.envelope_id && e.month === month), e => e.amount)
+  const envs = (d.envelopes || []).filter(v => v.active !== false)
+  const envBudget = sum(envs, v => v.amount)
+  const envSpent = sum(d.expenses.filter(e => e.envelope_id && e.month === month), e => e.amount)
+  const envTaken = sum(envs, v => Math.max(num(v.amount), envelopeMonth(d, v.id, month).spent))
   const fixedPlanned = sum(d.fixed_expenses.filter(f => f.active !== false && !f.member_id), f => f.amount)
   const familyDeposits = sum(d.fund_tx.filter(t => !t.source_member && t.month === month && (t.type === 'deposit' || t.type === 'leftover')), t => t.amount)
-  const plannedFree = income - memberBudgets - rewardPool - fixedPlanned
-  const free = income - memberBudgets - rewardPool - householdExp - familyDeposits
-  return { income, memberBudgets, rewardPool, rewardsUsed, householdExp, fixedPlanned, familyDeposits, plannedFree, free }
+  const plannedFree = income - memberBudgets - rewardPool - fixedPlanned - envBudget
+  const free = income - memberBudgets - rewardPool - householdExp - familyDeposits - envTaken
+  const envLeft = Math.max(0, envBudget - envSpent)
+  return { income, memberBudgets, rewardPool, rewardsUsed, householdExp, fixedPlanned, familyDeposits, plannedFree, free, envBudget, envSpent, envLeft }
+}
+
+export function envelopeMonth(d, envId, month) {
+  const v = (d.envelopes || []).find(x => x.id === envId)
+  const amount = num(v?.amount)
+  const expenses = d.expenses.filter(e => e.envelope_id === envId && e.month === month)
+  const spent = sum(expenses, e => e.amount)
+  return { amount, spent, left: amount - spent, pct: amount > 0 ? (spent / amount) * 100 : spent > 0 ? 100 : 0, expenses }
 }
 
 export const fundBalance = (d, fundId) => sum(d.fund_tx.filter(t => t.fund_id === fundId), t => t.amount)

@@ -143,3 +143,5 @@ h1 { font-size: 1.45rem; } h2 { font-size: 1.08rem; } h3 { font-size: 1rem; }
 .member-line .grow > .pill { align-self: flex-start; }
 .missed { border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); background: color-mix(in srgb, var(--bad) 6%, var(--card)); }
 .end { justify-content: flex-end; }
+.env-line { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
+.env-line:first-of-type { border-top: 0; }

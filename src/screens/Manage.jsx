@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp, Modal, Field, MoneyInput, Money, Empty, Chips, Avatar } from '../ui.jsx'
 import { api, MODE } from '../store.js'
-import { START_MONTH, ROLE_NAMES, vis, budgetFor, householdMonth, memberMonth, settingsOf, prevMonth, monthName, ils, num, sum, categoryOf } from '../logic.js'
+import { START_MONTH, ROLE_NAMES, vis, budgetFor, householdMonth, memberMonth, envelopeMonth, settingsOf, prevMonth, monthName, ils, num, sum, categoryOf } from '../logic.js'
 import { closeMonth, ensurePersonalFund } from '../actions.js'
 
 export function shareInvite(m) {
@@ -17,7 +17,7 @@ const COLORS = ['#2f6f5e', '#b55a7a', '#6a5acd', '#d9822b', '#2b7bb9', '#8a6d3b'
 export default function Manage() {
   const [sec, setSec] = useState('members')
   const SECTIONS = [
-    ['members', '👨‍👩‍👧‍👦 בני משפחה והרשאות'], ['money', '💰 הכנסות ותקציבים'], ['fixed', '📅 הוצאות קבועות'],
+    ['members', '👨‍👩‍👧‍👦 בני משפחה והרשאות'], ['money', '💰 הכנסות ותקציבים'], ['envelopes', '🛒 תקציבים משותפים'], ['fixed', '📅 הוצאות קבועות'],
     ['rewards', '🎁 פרסים והתראות'], ['categories', '🏷️ קטגוריות'], ['close', '🔒 סגירת חודש'],
   ]
   return (
@@ -27,6 +27,7 @@ export default function Manage() {
       {sec === 'members' && <Members />}
       {sec === 'money' && <Money_ />}
       {sec === 'fixed' && <Fixed />}
+      {sec === 'envelopes' && <Envelopes />}
       {sec === 'rewards' && <Rewards />}
       {sec === 'categories' && <Categories />}
       {sec === 'close' && <CloseSection />}
@@ -155,6 +156,7 @@ function Money_() {
         <SplitRow label="הוצאות קבועות" v={-h.fixedPlanned} />
         <SplitRow label="תקציבים לבני המשפחה" v={-h.memberBudgets} />
         <SplitRow label="קופת פרסים" v={-h.rewardPool} />
+        {h.envBudget > 0 && <SplitRow label="תקציבים משותפים" v={-h.envBudget} />}
         <SplitRow label="נשאר לא מחולק (לבית ולחיסכון)" v={h.plannedFree} total />
       </div>
     </section>
@@ -180,6 +182,61 @@ function Money_() {
 const SplitRow = ({ label, v, total }) => (
   <div className={'row between' + (total ? ' split-total' : '')}><span>{label}</span><span className={num(v) < 0 ? 'neg money' : 'money'}>{ils(v)}</span></div>
 )
+
+function Envelopes() {
+  const { d, month } = useApp()
+  const [edit, setEdit] = useState(null)
+  const list = (d.envelopes || []).filter(v => v.active !== false)
+  return (
+    <section className="card">
+      <div className="row between"><h2>תקציבים משותפים</h2><button className="btn small primary" onClick={() => setEdit({})}>＋ הוספה</button></div>
+      <p className="muted small">סכום חודשי לקניות, הזמנת אוכל וכדומה. כל מי שמורשה רושם קנייה, היא יורדת מהתקציב המשותף ולא מהתקציב האישי שלו, וכולם רואים כמה נשאר.</p>
+      {list.length === 0 && <Empty>עוד אין תקציבים משותפים</Empty>}
+      {list.map(v => {
+        const m = envelopeMonth(d, v.id, month)
+        return (
+          <button key={v.id} className="row between line btn-line" onClick={() => setEdit(v)}>
+            <span>{v.icon} {v.name}<div className="muted small">{(v.members || []).map(id => d.members.find(x => x.id === id)?.name).filter(Boolean).join(', ') || 'רק המנהל'} · יצא {ils(m.spent)}</div></span>
+            <Money v={v.amount} />
+          </button>
+        )
+      })}
+      {edit && <EnvelopeForm v={edit} onClose={() => setEdit(null)} />}
+    </section>
+  )
+}
+
+function EnvelopeForm({ v, onClose }) {
+  const { d, act } = useApp()
+  const [name, setName] = useState(v.name || '')
+  const [icon, setIcon] = useState(v.icon || '🛒')
+  const [amount, setAmount] = useState(v.amount ? String(v.amount) : '')
+  const [cat, setCat] = useState(v.category_id || d.categories[0]?.id || '')
+  const [members, setMembers] = useState(v.members || d.members.map(m => m.id))
+  const toggle = id => setMembers(members.includes(id) ? members.filter(x => x !== id) : [...members, id])
+  const ICONS = ['🛒', '🍕', '🛵', '⛽', '🧴', '🎉', '🐶', '🏠']
+  async function save(e) {
+    e.preventDefault()
+    const row = { name: name.trim(), icon, amount: num(amount), category_id: cat || null, members, active: true }
+    await act(() => (v.id ? api.update('envelopes', v.id, row) : api.insert('envelopes', row)), 'נשמר')
+    onClose()
+  }
+  return (
+    <Modal title={v.id ? 'עריכת תקציב משותף' : 'תקציב משותף חדש'} onClose={onClose}>
+      <form className="stack" onSubmit={save}>
+        <Field label="שם"><input required value={name} onChange={e => setName(e.target.value)} placeholder="קניות, הזמנת אוכל…" /></Field>
+        <div className="field"><span className="field-label">סמל</span>
+          <div className="chips">{ICONS.map(x => <button type="button" key={x} className={'chip emoji-chip' + (icon === x ? ' on' : '')} onClick={() => setIcon(x)}>{x}</button>)}</div></div>
+        <Field label="סכום לחודש (₪)"><MoneyInput value={amount} onChange={setAmount} required /></Field>
+        <Field label="קטגוריה"><select value={cat} onChange={e => setCat(e.target.value)}>{d.categories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}</select></Field>
+        <div className="field"><span className="field-label">מי יכול לקנות מהתקציב ולראות אותו</span>
+          <div className="chips">{d.members.map(m => <button type="button" key={m.id} className={'chip' + (members.includes(m.id) ? ' on' : '')} onClick={() => toggle(m.id)}>{m.name}</button>)}</div></div>
+        <button className="btn primary wide">שמירה</button>
+        {v.id && <button type="button" className="btn danger wide" onClick={() => act(() => api.update('envelopes', v.id, { active: false }), 'הוסר').then(onClose)}>הסרה</button>}
+      </form>
+    </Modal>
+  )
+}
 
 function Fixed() {
   const { d, act } = useApp()
@@ -338,7 +395,7 @@ export function CloseMonth({ month, onClose }) {
   const shared = d.funds.filter(f => f.kind === 'shared')
   const [fund, setFund] = useState(shared[0]?.id || '')
   const h = householdMonth(d, month)
-  const householdLeft = h.free + Math.max(0, h.rewardPool - h.rewardsUsed)
+  const householdLeft = h.free + Math.max(0, h.rewardPool - h.rewardsUsed) + h.envLeft
   const rows = d.members.map(m => ({ m, mm: memberMonth(d, m.id, month) })).filter(r => r.mm.available > 0 || r.mm.spent > 0)
   return (
     <Modal title={`סגירת ${monthName(month)}`} onClose={onClose}>

@@ -57,6 +57,7 @@ export function Approvals() {
   const { d, me, act } = useApp()
   const pending = d.completions.filter(c => c.status === 'pending')
   const [choice, setChoice] = useState({})
+  const [pool, setPool] = useState(false)
   if (!pending.length) return null
   const h = householdMonth(d, monthKey())
   const poolLeft = h.rewardPool - h.rewardsUsed
@@ -64,7 +65,8 @@ export function Approvals() {
   return (
     <section className="card callout">
       <h2>מחכה לאישור שלך ({pending.length})</h2>
-      <p className="muted small">נשאר בקופת הפרסים החודש: {ils(poolLeft)}</p>
+      <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => setPool(true)}>נשאר בקופת הפרסים החודש: {ils(poolLeft)} · פירוט</button>
+      {pool && <RewardPoolModal onClose={() => setPool(false)} />}
       {pending.map(c => {
         const chore = d.chores.find(x => x.id === c.chore_id)
         const def = d.rewards.find(r => r.id === chore?.reward_id)
@@ -95,6 +97,35 @@ export function Approvals() {
 }
 
 // Rewards the kids missed because a parent did their chore.
+// Where this month's reward pool went: every payout and every amount a parent's "I did it" removed.
+export function RewardPoolModal({ onClose }) {
+  const { d, month } = useApp()
+  const h = householdMonth(d, month)
+  const rows = d.completions.filter(c => c.status === 'approved' && c.month === month && num(c.reward_amount) > 0)
+    .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+  const DEST = { savings: 'לחיסכון', budget: 'לתקציב', forfeit: 'ההורים עשו, ירד מהקופה' }
+  return (
+    <Modal title="פירוט קופת הפרסים" onClose={onClose}>
+      <div className="stack">
+        <div className="grid2">
+          <div className="stat"><span className="muted small">תקציב פרסים לחודש</span><b>{ils(h.rewardPool)}</b></div>
+          <div className="stat accent"><span className="muted small">נשאר</span><b className={h.rewardPool - h.rewardsUsed < 0 ? 'neg' : ''}>{ils(h.rewardPool - h.rewardsUsed)}</b></div>
+        </div>
+        <div className="row between"><span>ירד עד עכשיו</span><b className="money">{ils(h.rewardsUsed)}</b></div>
+        {rows.length === 0 ? <Empty>עוד לא חולקו פרסים החודש</Empty> : rows.map(c => {
+          const chore = d.chores.find(x => x.id === c.chore_id)
+          return (
+            <div key={c.id} className="row between line">
+              <span>{chore?.title || 'מטלה'}<div className="muted small">{memberName(d, c.member_id)} · {DEST[c.destination] || ''} · {new Date(c.created_at).toLocaleDateString('he-IL')}</div></span>
+              <span className={'money' + (c.destination === 'forfeit' ? ' neg' : '')}>-{ils(c.reward_amount)}</span>
+            </div>
+          )
+        })}
+      </div>
+    </Modal>
+  )
+}
+
 export function MissedRewards() {
   const { d, me, month } = useApp()
   const list = d.completions.filter(c => c.destination === 'forfeit' && c.month === month)
@@ -150,13 +181,17 @@ export default function Chores() {
 }
 
 function RewardsInfo() {
-  const { d, go, me } = useApp()
+  const { d, go, me, month } = useApp()
   const s = settingsOf(d)
+  const [pool, setPool] = useState(false)
+  const h = householdMonth(d, month)
   return (
     <section className="card">
       <h2>מאגר הפרסים</h2>
       <p className="muted small">תקציב פרסים חודשי: {ils(s.reward_pool)}. פרס "לחיסכון" נכנס לקופה האישית של הילד, פרס "לתקציב" מגדיל את התקציב החודשי שלו.</p>
       {d.rewards.map(r => <div key={r.id} className="row between"><span>🎁 {r.title}</span><span className="muted small">{r.destination === 'savings' ? 'לחיסכון' : 'לתקציב'}</span></div>)}
+      <button className="btn" onClick={() => setPool(true)}>פירוט הקופה החודש: ירד {ils(h.rewardsUsed)}, נשאר {ils(h.rewardPool - h.rewardsUsed)}</button>
+      {pool && <RewardPoolModal onClose={() => setPool(false)} />}
       {me.role === 'admin' && <button className="link" onClick={() => go('manage')}>עריכת פרסים בניהול</button>}
     </section>
   )

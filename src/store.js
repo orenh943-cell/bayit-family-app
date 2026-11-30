@@ -3,7 +3,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js'
 import { seedDemo } from './demo.js'
 
 export const TABLES = ['members', 'settings', 'categories', 'incomes', 'budgets', 'expenses', 'fixed_expenses',
-  'rewards', 'chores', 'completions', 'funds', 'fund_tx', 'month_closes']
+  'rewards', 'chores', 'completions', 'funds', 'fund_tx', 'month_closes', 'envelopes']
 
 const forceDemo = typeof location !== 'undefined' && /[?&]demo\b/.test(location.search)
 export const MODE = SUPABASE_URL && SUPABASE_ANON_KEY && !forceDemo ? 'cloud' : 'demo'
@@ -53,7 +53,9 @@ const cloudApi = {
   async loadAll() {
     const res = await Promise.all(TABLES.map(t => supabase.from(t).select('*').order('created_at')))
     const out = {}
-    TABLES.forEach((t, i) => { out[t] = check(res[i]) || [] })
+    // Tables added later may not exist yet until their SQL is run; don't break the app over them.
+    const OPTIONAL = ['envelopes']
+    TABLES.forEach((t, i) => { out[t] = OPTIONAL.includes(t) && res[i].error ? [] : check(res[i]) || [] })
     return out
   },
   async insert(table, row) { return check(await supabase.from(table).insert({ family_id: familyId, ...row }).select().single()) },

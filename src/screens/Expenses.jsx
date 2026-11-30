@@ -66,7 +66,7 @@ export default function Expenses() {
                 <span className="emoji">{c.icon}</span>
                 <div className="grow">
                   <b>{e.note || c.name}</b>
-                  <div className="muted small">{c.name} · {m ? m.name : 'הבית'}{e.fixed_id ? ' · קבועה' : ''}{e.receipt ? ' · 📎 קבלה' : ''}</div>
+                  <div className="muted small">{c.name} · {m ? m.name : 'הבית'}{e.envelope_id ? ` · מתקציב ${(d.envelopes || []).find(v => v.id === e.envelope_id)?.name || 'משותף'}` : ''}{e.fixed_id ? ' · קבועה' : ''}{e.receipt ? ' · 📎 קבלה' : ''}</div>
                 </div>
                 <Money v={e.amount} />
               </button>
@@ -93,12 +93,14 @@ export default function Expenses() {
   )
 }
 
-export function ExpenseForm({ onClose }) {
+export function ExpenseForm({ onClose, envelopeId }) {
   const { d, me, act } = useApp()
+  const envs = (d.envelopes || []).filter(v => v.active !== false)
+  const [envId, setEnvId] = useState(envelopeId || '')
   const owners = isAdmin(me) ? [...d.members.map(m => ({ value: m.id, label: m.name })), { value: '', label: 'הבית' }] : []
   const [memberId, setMemberId] = useState(me.id)
   const [amount, setAmount] = useState('')
-  const [categoryId, setCategoryId] = useState(null)
+  const [categoryId, setCategoryId] = useState(envs.find(v => v.id === envelopeId)?.category_id || null)
   const [date, setDate] = useState(dateStr())
   const [note, setNote] = useState('')
   const [receipt, setReceipt] = useState(null)
@@ -126,7 +128,7 @@ export function ExpenseForm({ onClose }) {
     setBusy(true)
     try {
       await act(() => addExpense(d, me, {
-        member_id: memberId || null, amount: num(amount), category_id: categoryId || d.categories.find(c => c.name === 'אחר')?.id || null,
+        member_id: envId ? me.id : (memberId || null), envelope_id: envId || null, amount: num(amount), category_id: categoryId || d.categories.find(c => c.name === 'אחר')?.id || null,
         date, month: clampMonth(monthKey(new Date(date))), note: note.trim() || null, receipt,
       }), 'ההוצאה נשמרה')
       onClose()
@@ -144,6 +146,11 @@ export function ExpenseForm({ onClose }) {
         {scan?.done && <p className="note">{scan.found ? `זוהה${scan.amount ? ` סכום ${ils(scan.amount)}` : ''}${scan.cat ? ` וקטגוריה ${categoryOf(d, scan.cat).name}` : ''}. כדאי לבדוק.` : 'לא זוהה סכום. אפשר למלא ידנית.'}</p>}
         {scan?.error && <p className="note">{scan.error}</p>}
 
+        {envs.length > 0 && (
+          <div className="field"><span className="field-label">מאיזה תקציב</span>
+            <Chips options={[{ value: '', label: 'אישי' }, ...envs.map(v => ({ value: v.id, label: `${v.icon} ${v.name}` }))]} value={envId}
+              onChange={v => { setEnvId(v); const env = envs.find(x => x.id === v); if (env?.category_id) setCategoryId(env.category_id) }} /></div>
+        )}
         <Field label="סכום (₪)"><MoneyInput value={amount} onChange={setAmount} required autoFocus /></Field>
         <div className="field">
           <span className="field-label">קטגוריה</span>
@@ -155,7 +162,7 @@ export function ExpenseForm({ onClose }) {
             ))}
           </div>
         </div>
-        {owners.length > 0 && (
+        {owners.length > 0 && !envId && (
           <div className="field"><span className="field-label">על חשבון</span><Chips options={owners} value={memberId || ''} onChange={setMemberId} /></div>
         )}
         <Field label="תיאור (לא חובה)"><input value={note} onChange={e => setNote(e.target.value)} placeholder="למשל: קנייה בסופר" /></Field>

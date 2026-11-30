@@ -1,7 +1,17 @@
 import { api } from './store.js'
-import { monthKey, curMonth, START_MONTH, periodKey, dateStr, memberMonth, personalFund, settingsOf, householdMonth, num, ils } from './logic.js'
+import { monthKey, curMonth, START_MONTH, periodKey, dateStr, memberMonth, envelopeMonth, personalFund, settingsOf, householdMonth, num, ils } from './logic.js'
 
 export async function addExpense(d, me, row) {
+  const limit0 = num(settingsOf(d).alert_pct) || 80
+  if (row.envelope_id) {
+    const before = envelopeMonth(d, row.envelope_id, row.month).pct
+    const saved = await api.insert('expenses', { ...row, created_by: me.id })
+    const after = envelopeMonth({ ...d, expenses: [...d.expenses, saved] }, row.envelope_id, row.month)
+    const name = d.envelopes.find(v => v.id === row.envelope_id)?.name || 'התקציב המשותף'
+    if (after.pct >= 100 && before < 100) notify(`${name}: התקציב נגמר`, `נשאר ${ils(after.left)} לחודש`)
+    else if (after.pct >= limit0 && before < limit0) notify(`${name}: מתקרבים לסוף`, `נוצלו ${Math.round(after.pct)}%. נשארו ${ils(after.left)}`)
+    return saved
+  }
   const before = row.member_id ? memberMonth(d, row.member_id, row.month).pct : 0
   const saved = await api.insert('expenses', { ...row, created_by: me.id })
   if (row.member_id) {
@@ -84,7 +94,7 @@ export async function closeMonth(d, me, month, sharedFundId) {
     results.push({ member, left: mm.left })
   }
   const h = householdMonth(d, month)
-  const householdLeft = h.free + Math.max(0, h.rewardPool - h.rewardsUsed)
+  const householdLeft = h.free + Math.max(0, h.rewardPool - h.rewardsUsed) + h.envLeft
   if (sharedFundId && householdLeft > 0) {
     await api.insert('fund_tx', { fund_id: sharedFundId, amount: Math.round(householdLeft * 100) / 100, type: 'leftover', source_member: null, member_id: me.id, month, note: 'יתרת הבית' })
   }

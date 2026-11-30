@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useApp, Progress, Money, Avatar, Empty } from '../ui.jsx'
 import { memberMonth, householdMonth, visibleMembers, canSeeHousehold, canSeeIncomes, settingsOf, isParent, isAdmin,
-  fundBalance, prevMonth, monthName, ils, num, choreCompletion, categoryOf, memberName, choreFor } from '../logic.js'
-import { Approvals, ChoreRow, MissedRewards } from './Chores.jsx'
+  fundBalance, prevMonth, monthName, ils, num, choreCompletion, categoryOf, memberName, choreFor, envelopeMonth } from '../logic.js'
+import { Approvals, ChoreRow, MissedRewards, RewardPoolModal } from './Chores.jsx'
+import { ExpenseForm } from './Expenses.jsx'
 import { CloseMonth, FixedForm } from './Manage.jsx'
 import { Modal, MoneyInput } from '../ui.jsx'
 import { api } from '../store.js'
@@ -78,6 +79,7 @@ export default function Home() {
         </section>
       )}
 
+      <EnvelopesCard />
       {canSeeHousehold(me) && <HouseholdCard />}
       {canSeeHousehold(me) && <FixedCard />}
 
@@ -105,6 +107,7 @@ function HouseholdCard() {
   const { d, me, month } = useApp()
   const h = householdMonth(d, month)
   const [openFixed, setOpenFixed] = useState(false)
+  const [openPool, setOpenPool] = useState(false)
   const fixedExp = d.expenses.filter(e => e.fixed_id && e.month === month)
   const fixedPosted = fixedExp.reduce((a, e) => a + num(e.amount), 0)
   const fixedPostedHome = fixedExp.filter(e => !e.member_id).reduce((a, e) => a + num(e.amount), 0)
@@ -116,11 +119,12 @@ function HouseholdCard() {
         <Stat label="תקציבים לבני המשפחה" v={h.memberBudgets} />
         <Stat label="הוצאות קבועות" v={fixedPosted} sub="לחיצה לפירוט ועריכה" onClick={() => setOpenFixed(true)} />
         <Stat label="הוצאות בית אחרות" v={h.householdExp - fixedPostedHome} />
-        <Stat label="קופת פרסים" v={h.rewardPool - h.rewardsUsed} sub={`מתוך ${ils(h.rewardPool)}`} />
+        <Stat label="קופת פרסים (נשאר)" v={h.rewardPool - h.rewardsUsed} sub={`ירד ${ils(h.rewardsUsed)} מתוך ${ils(h.rewardPool)} · פירוט`} onClick={() => setOpenPool(true)} />
         {canSeeIncomes(me) && <Stat label="פנוי כרגע" v={h.free} accent />}
         {canSeeIncomes(me) && <Stat label="צפי פנוי לסוף החודש" v={h.plannedFree - Math.max(0, h.householdExp - h.fixedPlanned)} />}
       </div>
       {openFixed && <FixedMonthModal onClose={() => setOpenFixed(false)} />}
+      {openPool && <RewardPoolModal onClose={() => setOpenPool(false)} />}
     </section>
   )
 }
@@ -189,6 +193,33 @@ function FixedMonthModal({ onClose }) {
       </div>
       {form && <FixedForm f={form} onClose={() => setForm(null)} />}
     </Modal>
+  )
+}
+
+function EnvelopesCard() {
+  const { d, month, me } = useApp()
+  const [add, setAdd] = useState(null)
+  const envs = (d.envelopes || []).filter(v => v.active !== false)
+  if (!envs.length) return null
+  const warn = num(settingsOf(d).alert_pct) || 80
+  return (
+    <section className="card">
+      <h2>תקציבים משותפים</h2>
+      {envs.map(v => {
+        const m = envelopeMonth(d, v.id, month)
+        return (
+          <div key={v.id} className="env-line">
+            <div className="row between"><b>{v.icon} {v.name}</b><span className={m.left < 0 ? 'neg' : ''}>נשאר {ils(m.left)}</span></div>
+            <Progress pct={m.pct} warn={warn} />
+            <div className="row between small muted">
+              <span>יצא {ils(m.spent)} מתוך {ils(m.amount)}</span>
+              <button className="link small" onClick={() => setAdd(v.id)}>＋ קנייה</button>
+            </div>
+          </div>
+        )
+      })}
+      {add && <ExpenseForm envelopeId={add} onClose={() => setAdd(null)} />}
+    </section>
   )
 }
 
