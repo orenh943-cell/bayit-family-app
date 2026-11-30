@@ -83,7 +83,7 @@ export function Approvals() {
 
 export default function Chores() {
   const { d, me, act } = useApp()
-  const [view, setView] = useState('mine')
+  const [view, setView] = useState(isParent(me) ? 'all' : 'mine')
   const [editing, setEditing] = useState(null)
   const parent = isParent(me)
   const active = d.chores.filter(c => c.active !== false)
@@ -127,16 +127,26 @@ function RewardsInfo() {
 }
 
 function ChoreForm({ chore, onClose }) {
-  const { d, act } = useApp()
+  const { d, me, act } = useApp()
+  const [newAmount, setNewAmount] = useState('')
+  const [newDest, setNewDest] = useState('savings')
   const [title, setTitle] = useState(chore.title || '')
   const [assigned, setAssigned] = useState(chore.assigned_to || d.members.find(m => m.role === 'child')?.id || d.members[0]?.id)
   const [rec, setRec] = useState(chore.recurrence || 'daily')
-  const [reward, setReward] = useState(chore.reward_id || '')
+  const [reward, setReward] = useState(chore.reward_id || (d.rewards.length ? '' : (me.role === 'admin' ? 'new' : '')))
 
   async function save(e) {
     e.preventDefault()
-    const row = { title: title.trim(), assigned_to: assigned, recurrence: rec, reward_id: reward || null, active: true }
-    await act(() => (chore.id ? api.update('chores', chore.id, row) : api.insert('chores', row)), 'המטלה נשמרה')
+    await act(async () => {
+      let rewardId = reward && reward !== 'new' ? reward : null
+      if (reward === 'new' && num(newAmount) > 0) {
+        const a = num(newAmount)
+        const existing = d.rewards.find(r => num(r.amount) === a && r.destination === newDest)
+        rewardId = existing ? existing.id : (await api.insert('rewards', { title: `${a} ₪ ${newDest === 'savings' ? 'לחיסכון' : 'לתקציב'}`, amount: a, destination: newDest })).id
+      }
+      const row = { title: title.trim(), assigned_to: assigned, recurrence: rec, reward_id: rewardId, active: true }
+      return chore.id ? api.update('chores', chore.id, row) : api.insert('chores', row)
+    }, 'המטלה נשמרה')
     onClose()
   }
   return (
@@ -151,8 +161,15 @@ function ChoreForm({ chore, onClose }) {
           <select value={reward} onChange={e => setReward(e.target.value)}>
             <option value="">בלי פרס</option>
             {d.rewards.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
+            {me.role === 'admin' && <option value="new">＋ פרס חדש…</option>}
           </select>
         </Field>
+        {reward === 'new' && (
+          <div className="card perm stack">
+            <Field label="סכום הפרס (₪)"><input type="number" inputMode="decimal" min="0" value={newAmount} onChange={e => setNewAmount(e.target.value)} placeholder="10" /></Field>
+            <Chips options={[{ value: 'savings', label: 'נכנס לחיסכון שלו' }, { value: 'budget', label: 'מוסיף לתקציב החודשי' }]} value={newDest} onChange={setNewDest} />
+          </div>
+        )}
         <button className="btn primary wide">שמירה</button>
         {chore.id && <button type="button" className="btn danger wide" onClick={() => act(() => api.update('chores', chore.id, { active: false }), 'המטלה הוסרה').then(onClose)}>הסרת המטלה</button>}
       </form>
