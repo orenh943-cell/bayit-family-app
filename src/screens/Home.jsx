@@ -3,7 +3,10 @@ import { useApp, Progress, Money, Avatar, Empty } from '../ui.jsx'
 import { memberMonth, householdMonth, visibleMembers, canSeeHousehold, canSeeIncomes, settingsOf, isParent, isAdmin,
   fundBalance, prevMonth, monthName, ils, num, choreCompletion, categoryOf, memberName } from '../logic.js'
 import { Approvals, ChoreRow } from './Chores.jsx'
-import { CloseMonth } from './Manage.jsx'
+import { CloseMonth, FixedForm } from './Manage.jsx'
+import { Modal, MoneyInput } from '../ui.jsx'
+import { api } from '../store.js'
+import { dateStr } from '../logic.js'
 
 export default function Home() {
   const { d, me, month, go } = useApp()
@@ -100,6 +103,7 @@ export default function Home() {
 function HouseholdCard() {
   const { d, me, month } = useApp()
   const h = householdMonth(d, month)
+  const [openFixed, setOpenFixed] = useState(false)
   const fixedExp = d.expenses.filter(e => e.fixed_id && e.month === month)
   const fixedPosted = fixedExp.reduce((a, e) => a + num(e.amount), 0)
   const fixedPostedHome = fixedExp.filter(e => !e.member_id).reduce((a, e) => a + num(e.amount), 0)
@@ -109,28 +113,98 @@ function HouseholdCard() {
       <div className="grid2">
         {canSeeIncomes(me) && <Stat label="הכנסות החודש" v={h.income} />}
         <Stat label="תקציבים לבני המשפחה" v={h.memberBudgets} />
-        <Stat label="הוצאות קבועות" v={fixedPosted} sub={fixedPosted < h.fixedPlanned ? `מתוך ${ils(h.fixedPlanned)} החודש` : null} />
+        <Stat label="הוצאות קבועות" v={fixedPosted} sub="לחיצה לפירוט ועריכה" onClick={() => setOpenFixed(true)} />
         <Stat label="הוצאות בית אחרות" v={h.householdExp - fixedPostedHome} />
         <Stat label="קופת פרסים" v={h.rewardPool - h.rewardsUsed} sub={`מתוך ${ils(h.rewardPool)}`} />
         {canSeeIncomes(me) && <Stat label="פנוי כרגע" v={h.free} accent />}
         {canSeeIncomes(me) && <Stat label="צפי פנוי לסוף החודש" v={h.plannedFree - Math.max(0, h.householdExp - h.fixedPlanned)} />}
       </div>
+      {openFixed && <FixedMonthModal onClose={() => setOpenFixed(false)} />}
     </section>
   )
 }
 
+// This month's fixed charges: change the amount or skip it for this month only, or edit the recurring item.
+function FixedMonthModal({ onClose }) {
+  const { d, me, month, act } = useApp()
+  const [form, setForm] = useState(null)
+  const [editing, setEditing] = useState(null) // fixed id whose amount is being changed
+  const [amount, setAmount] = useState('')
+  const admin = isAdmin(me)
+  const list = d.fixed_expenses.filter(f => f.active !== false).sort((a, b) => num(a.day) - num(b.day))
+  const charge = f => d.expenses.find(e => e.fixed_id === f.id && e.month === month)
+  const [y, m] = month.split('-').map(Number)
+  const dateFor = f => dateStr(new Date(y, m - 1, Math.min(28, num(f.day) || 1)))
+
+  function setThisMonth(f, value, note) {
+    const c = charge(f)
+    if (c) return act(() => api.update('expenses', c.id, { amount: value, note: note || f.title }), 'עודכן לחודש הזה')
+    return act(() => api.insert('expenses', { member_id: f.member_id || null, amount: value, category_id: f.category_id, date: dateFor(f), month, note: note || f.title, fixed_id: f.id, created_by: me.id }), 'עודכן לחודש הזה')
+  }
+
+  const total = list.reduce((a, f) => { const c = charge(f); return a + num(c ? c.amount : f.amount) }, 0)
+  return (
+    <Modal title={`הוצאות קבועות · ${monthName(month)}`} onClose={onClose}>
+      <div className="stack">
+        {list.length === 0 && <p className="muted">עוד אין הוצאות קבועות.</p>}
+        {list.map(f => {
+          const c = charge(f)
+          const skipped = c && num(c.amount) === 0
+          const changed = c && !skipped && num(c.amount) !== num(f.amount)
+          return (
+            <div key={f.id} className="card tight">
+              <div className="row between">
+                <b>{categoryOf(d, f.category_id).icon} {f.title}</b>
+                <span className={skipped ? 'muted' : 'money'}>{skipped ? 'בוטל החודש' : ils(c ? c.amount : f.amount)}</span>
+              </div>
+              <div className="muted small">
+                {skipped ? `רגיל: ${ils(f.amount)}` : c ? `✓ נרשם${changed ? ` (רגיל: ${ils(f.amount)})` : ''}` : `יירשם ב-${f.day} לחודש`}
+                {f.member_id ? ` · ${memberName(d, f.member_id)}` : ''}
+              </div>
+              {admin && editing === f.id && (
+                <form className="row gap" onSubmit={e => { e.preventDefault(); setThisMonth(f, num(amount)).then(() => setEditing(null)) }}>
+                  <MoneyInput value={amount} onChange={setAmount} autoFocus />
+                  <button className="btn small primary">שמירה</button>
+                  <button type="button" className="btn small" onClick={() => setEditing(null)}>ביטול</button>
+                </form>
+              )}
+              {admin && editing !== f.id && (
+                <div className="row gap wrap">
+                  {skipped
+                    ? <button className="btn small" onClick={() => setThisMonth(f, num(f.amount))}>להחזיר לחודש הזה</button>
+                    : <>
+                      <button className="btn small" onClick={() => { setEditing(f.id); setAmount(String(c ? c.amount : f.amount)) }}>סכום אחר החודש</button>
+                      <button className="btn small" onClick={() => setThisMonth(f, 0, `${f.title} (בוטל החודש)`)}>לבטל החודש</button>
+                    </>}
+                  <button className="link small" onClick={() => setForm(f)}>עריכה קבועה</button>
+                </div>
+              )}
+            </div>
+          )
+        })}
+        <div className="row between split-total"><span>סה"כ החודש</span><Money v={total} /></div>
+        {admin && <button className="btn primary wide" onClick={() => setForm({})}>＋ הוספת הוצאה קבועה</button>}
+        <p className="muted small">"סכום אחר" ו"לבטל" משנים רק את החודש הזה. "עריכה קבועה" משנה מכאן והלאה.</p>
+      </div>
+      {form && <FixedForm f={form} onClose={() => setForm(null)} />}
+    </Modal>
+  )
+}
+
 function FixedCard() {
-  const { d, me, month, go } = useApp()
+  const { d, me, month } = useApp()
+  const [open, setOpen] = useState(false)
   const list = d.fixed_expenses.filter(f => f.active !== false).sort((a, b) => num(a.day) - num(b.day))
   if (!list.length) return null
   const posted = f => d.expenses.some(e => e.fixed_id === f.id && e.month === month)
   const total = list.reduce((a, f) => a + num(f.amount), 0)
   return (
     <section className="card">
-      <div className="row between"><h2>הוצאות קבועות החודש</h2>{isAdmin(me) && <button className="link" onClick={() => go('manage')}>עריכה</button>}</div>
+      <div className="row between"><h2>הוצאות קבועות החודש</h2>{isAdmin(me) && <button className="link" onClick={() => setOpen(true)}>עריכה</button>}</div>
+      {open && <FixedMonthModal onClose={() => setOpen(false)} />}
       {list.map(f => (
         <div key={f.id} className="row between line">
-          <span>{categoryOf(d, f.category_id).icon} {f.title}<div className="muted small">{posted(f) ? '✓ נרשם' : `יירשם ב-${f.day} לחודש`}{f.member_id ? ` · ${memberName(d, f.member_id)}` : ''}</div></span>
+          <span>{categoryOf(d, f.category_id).icon} {f.title}<div className="muted small">{(() => { const c = d.expenses.find(e => e.fixed_id === f.id && e.month === month); return !c ? `יירשם ב-${f.day} לחודש` : num(c.amount) === 0 ? 'בוטל החודש' : '✓ נרשם' })()}{f.member_id ? ` · ${memberName(d, f.member_id)}` : ''}</div></span>
           <Money v={f.amount} />
         </div>
       ))}
@@ -139,12 +213,13 @@ function FixedCard() {
   )
 }
 
-function Stat({ label, v, sub, accent }) {
+function Stat({ label, v, sub, accent, onClick }) {
+  const Tag = onClick ? 'button' : 'div'
   return (
-    <div className={'stat' + (accent ? ' accent' : '')}>
+    <Tag className={'stat' + (accent ? ' accent' : '') + (onClick ? ' clickable' : '')} onClick={onClick}>
       <span className="muted small">{label}</span>
       <b className={num(v) < 0 ? 'neg' : ''}>{ils(v)}</b>
       {sub && <span className="muted small">{sub}</span>}
-    </div>
+    </Tag>
   )
 }

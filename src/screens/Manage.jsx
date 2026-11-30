@@ -194,7 +194,7 @@ function Fixed() {
   )
 }
 
-function FixedForm({ f, onClose }) {
+export function FixedForm({ f, onClose }) {
   const { d, act } = useApp()
   const [title, setTitle] = useState(f.title || '')
   const [amount, setAmount] = useState(f.amount ? String(f.amount) : '')
