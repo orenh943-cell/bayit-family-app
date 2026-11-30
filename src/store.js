@@ -7,7 +7,9 @@ export const TABLES = ['members', 'settings', 'categories', 'incomes', 'budgets'
 
 const forceDemo = typeof location !== 'undefined' && /[?&]demo\b/.test(location.search)
 export const MODE = SUPABASE_URL && SUPABASE_ANON_KEY && !forceDemo ? 'cloud' : 'demo'
-export const supabase = MODE === 'cloud' ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null
+export const supabase = MODE === 'cloud' ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true },
+}) : null
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))
 

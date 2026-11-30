@@ -32,7 +32,7 @@ function Members() {
   return (
     <section className="card">
       <div className="row between"><h2>בני המשפחה</h2><button className="btn small primary" onClick={() => setEdit({})}>＋ הוספה</button></div>
-      <p className="muted small">כל אחד נכנס עם החשבון שלו. תן לו את קוד ההזמנה, והוא יכניס אותו בכניסה הראשונה.</p>
+      <p className="muted small">כל אחד מקבל קוד הזמנה. ילדים בלי מייל: בטלפון שלהם בוחרים "הרשמה עם קוד", מכניסים את הקוד ובוחרים שם משתמש וסיסמה.</p>
       {d.members.map(m => (
         <button key={m.id} className="member-line btn-line" onClick={() => setEdit(m)}>
           <Avatar m={m} />

@@ -90,7 +90,7 @@ export default function App() {
               </select>
             </label>
           ) : (
-            <button className="who-btn" onClick={() => supabase.auth.signOut()} title="יציאה"><Avatar m={me} size={30} /></button>
+            <button className="who-btn" onClick={() => { if (confirm('להתנתק מהאפליקציה בטלפון הזה?')) supabase.auth.signOut() }} title="יציאה"><Avatar m={me} size={30} /></button>
           )}
         </header>
         {MODE === 'demo' && (
