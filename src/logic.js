@@ -26,6 +26,8 @@ export function vis(m) {
 }
 export function canSeeMember(me, id) { return isAdmin(me) || me?.id === id || vis(me).members.includes(id) }
 export function canSeeHousehold(me) { return isAdmin(me) || !!vis(me).household }
+// Until set separately, fixed expenses follow the household permission.
+export function canSeeFixed(me) { const v = vis(me); return isAdmin(me) || !!(v.fixed ?? v.household) }
 export function canSeeIncomes(me) { return isAdmin(me) || !!vis(me).incomes }
 export function visibleMembers(me, members) { return members.filter(m => canSeeMember(me, m.id)) }
 export function canSeeFund(me, f) {
@@ -45,9 +47,9 @@ export function filterForViewer(d, me) {
     ...d,
     incomes: canSeeIncomes(me) ? d.incomes : [],
     budgets: d.budgets.filter(b => canSeeMember(me, b.member_id)),
-    fixed_expenses: canSeeHousehold(me) ? d.fixed_expenses : [],
+    fixed_expenses: canSeeFixed(me) ? d.fixed_expenses : [],
     envelopes: (d.envelopes || []).filter(e => canUseEnvelope(me, e)),
-    expenses: d.expenses.filter(e => (e.member_id ? canSeeMember(me, e.member_id) : canSeeHousehold(me))
+    expenses: d.expenses.filter(e => (e.member_id ? canSeeMember(me, e.member_id) : e.fixed_id ? canSeeFixed(me) : canSeeHousehold(me))
       || (e.envelope_id && (d.envelopes || []).some(v => v.id === e.envelope_id && canUseEnvelope(me, v)))),
     chores: d.chores.filter(c => canSeeChore(me, c)),
     completions: d.completions.filter(c => isParent(me) || canSeeMember(me, c.member_id) || c.destination === 'forfeit' || d.chores.some(ch => ch.id === c.chore_id && (ch.assignees || []).includes(me.id))),

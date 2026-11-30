@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useApp, Modal, Field, MoneyInput, Money, Empty, Chips, Avatar } from '../ui.jsx'
 import { api } from '../store.js'
-import { visibleMembers, canSeeHousehold, isAdmin, monthKey, clampMonth, START_MONTH, dateStr, prevMonth, nextMonth, monthName, sum, ils,
+import { visibleMembers, canSeeHousehold, canSeeFixed, isAdmin, monthKey, clampMonth, START_MONTH, dateStr, prevMonth, nextMonth, monthName, sum, ils,
   categoryOf, memberName, num } from '../logic.js'
 import { addExpense } from '../actions.js'
 import { compressImage, scanReceipt } from '../receipt.js'
@@ -16,7 +16,7 @@ export default function Expenses() {
   const whoOptions = [
     ...(members.length > 1 || canSeeHousehold(me) ? [{ value: 'all', label: 'הכול' }] : []),
     ...members.map(m => ({ value: m.id, label: m.name })),
-    ...(canSeeHousehold(me) ? [{ value: 'home', label: 'הבית' }] : []),
+    ...(canSeeHousehold(me) || canSeeFixed(me) ? [{ value: 'home', label: 'הבית' }] : []),
   ]
   const list = d.expenses
     .filter(e => e.month === month)

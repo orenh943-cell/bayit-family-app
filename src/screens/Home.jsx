@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useApp, Progress, Money, Avatar, Empty } from '../ui.jsx'
-import { memberMonth, householdMonth, visibleMembers, canSeeHousehold, canSeeIncomes, settingsOf, isParent, isAdmin,
+import { memberMonth, householdMonth, visibleMembers, canSeeHousehold, canSeeFixed, canSeeIncomes, settingsOf, isParent, isAdmin,
   fundBalance, prevMonth, monthName, ils, num, choreCompletion, categoryOf, memberName, choreFor, envelopeMonth } from '../logic.js'
 import { Approvals, ChoreRow, MissedRewards, RewardPoolModal } from './Chores.jsx'
 import { ExpenseForm } from './Expenses.jsx'
@@ -81,7 +81,7 @@ export default function Home() {
 
       <EnvelopesCard />
       {canSeeHousehold(me) && <HouseholdCard />}
-      {canSeeHousehold(me) && <FixedCard />}
+      {canSeeFixed(me) && <FixedCard />}
 
       <section className="card">
         <div className="row between"><h2>הקופות שלי</h2><button className="link" onClick={() => go('funds')}>הכול</button></div>
@@ -117,7 +117,7 @@ function HouseholdCard() {
       <div className="grid2">
         {canSeeIncomes(me) && <Stat label="הכנסות החודש" v={h.income} />}
         <Stat label="תקציבים לבני המשפחה" v={h.memberBudgets} />
-        <Stat label="הוצאות קבועות" v={fixedPosted + h.envBudget} sub={h.envBudget ? 'כולל תקציבים משותפים · פירוט' : 'לחיצה לפירוט ועריכה'} onClick={() => setOpenFixed(true)} />
+        {canSeeFixed(me) && <Stat label="הוצאות קבועות" v={fixedPosted + h.envBudget} sub={h.envBudget ? 'כולל תקציבים משותפים · פירוט' : 'לחיצה לפירוט ועריכה'} onClick={() => setOpenFixed(true)} />}
         <Stat label="הוצאות בית אחרות" v={h.householdExp - fixedPostedHome} />
         <Stat label="קופת פרסים (נשאר)" v={h.rewardPool - h.rewardsUsed} sub={`ירד ${ils(h.rewardsUsed)} מתוך ${ils(h.rewardPool)} · פירוט`} onClick={() => setOpenPool(true)} />
         {canSeeIncomes(me) && <Stat label="פנוי כרגע" v={h.free} accent />}

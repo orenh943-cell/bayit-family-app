@@ -97,7 +97,8 @@ function MemberForm({ member, onClose }) {
             <p className="muted small">התקציב, ההוצאות, המטלות והקופות של עצמו תמיד גלויים לו.</p>
             {others.length > 0 && <div className="field"><span className="field-label">תקציב והוצאות של</span>
               <div className="chips">{others.map(m => <button type="button" key={m.id} className={'chip' + (v.members.includes(m.id) ? ' on' : '')} onClick={() => toggle('members', m.id)}>{m.name}</button>)}</div></div>}
-            <label className="check"><input type="checkbox" checked={v.household} onChange={e => setV({ ...v, household: e.target.checked })} /> הוצאות הבית והוצאות קבועות</label>
+            <label className="check"><input type="checkbox" checked={v.household} onChange={e => setV({ ...v, household: e.target.checked })} /> הוצאות הבית</label>
+            <label className="check"><input type="checkbox" checked={!!(v.fixed ?? v.household)} onChange={e => setV({ ...v, fixed: e.target.checked })} /> הוצאות קבועות</label>
             <label className="check"><input type="checkbox" checked={v.incomes} onChange={e => setV({ ...v, incomes: e.target.checked })} /> הכנסות המשפחה</label>
             <label className="check"><input type="checkbox" checked={v.chores === 'all'} onChange={e => setV({ ...v, chores: e.target.checked ? 'all' : 'own' })} /> המטלות של כל המשפחה</label>
             {d.funds.length > 0 && <div className="field"><span className="field-label">קופות נוספות לצפייה</span>
