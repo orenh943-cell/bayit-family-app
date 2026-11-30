@@ -297,6 +297,10 @@ create policy ftx_insert on fund_tx for insert with check (family_id = my_family
   or (type = 'deposit' and amount > 0 and source_member = my_member_id() and can_see_fund(fund_id))));
 create policy ftx_delete on fund_tx for delete using (family_id = my_family() and is_admin());
 
+-- ---------- table privileges (RLS above still filters rows) ----------
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+
 -- ---------- live updates ----------
 do $$ begin
   alter publication supabase_realtime add table members, settings, categories, incomes, budgets, fixed_expenses,
