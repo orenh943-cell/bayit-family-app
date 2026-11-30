@@ -49,7 +49,7 @@ export function ChoreRow({ chore, showWho }) {
 
   return (
     <div className="chore-line">
-      {showWho && <Avatar m={who} size={28} />}
+      {showWho && (who ? <Avatar m={who} size={28} /> : <span className="avatar" style={{ background: 'var(--brand-soft)', width: 28, height: 28, fontSize: 14 }}>🏁</span>)}
       <div className="grow">
         <b>{chore.title}</b>
         <div className="muted small">{shared && '🏁 כל הקודם זוכה · '}{RECURRENCE[chore.recurrence]}{reward ? ` · פרס: ${reward.title}` : ''}{shared ? ` · ${sharedNames}${comp ? ` · בוצע ע"י ${memberName(d, comp.member_id)}` : ''}` : showWho && who ? ` · ${who.name}` : ''}</div>
@@ -133,7 +133,7 @@ export function RewardPoolModal({ onClose }) {
 }
 
 export function MissedRewards() {
-  const { d, me, month } = useApp()
+  const { d, me, month, act } = useApp()
   const list = d.completions.filter(c => c.destination === 'forfeit' && c.month === month)
     .map(c => ({ c, chore: d.chores.find(x => x.id === c.chore_id) }))
     .filter(({ chore }) => isParent(me) || (chore && choreFor(chore, me.id)))
@@ -146,7 +146,10 @@ export function MissedRewards() {
       {list.map(({ c, chore }) => (
         <div key={c.id} className="row between line">
           <span>{chore?.title || 'מטלה'}<div className="muted small">{memberName(d, c.member_id)} עשה/תה את זה</div></span>
-          <span className="money neg">{ils(c.reward_amount)}</span>
+          <span className="row gap">
+            <span className="money neg">{ils(c.reward_amount)}</span>
+            {isParent(me) && <button className="btn small" onClick={() => act(() => reopenChore(d, me, c), 'המטלה הוחזרה והכסף חזר לקופת הפרסים')}>↩ החזרה</button>}
+          </span>
         </div>
       ))}
     </section>
