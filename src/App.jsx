@@ -79,7 +79,7 @@ export default function App() {
       <div className="app">
         <header className="top">
           <div className="top-title">
-            <img src="./icon.svg" alt="" width="28" height="28" />
+            <img src="./family.jpg" alt="המשפחה" width="32" height="32" className="logo-photo" />
             <span>החלפונים</span>
           </div>
           {MODE === 'demo' ? (

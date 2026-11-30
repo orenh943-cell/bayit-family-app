@@ -20,7 +20,7 @@ export default function Auth() {
 
   return (
     <div className="auth">
-      <img src="./icon.svg" alt="" width="72" height="72" />
+      <img src="./family.jpg" alt="המשפחה" className="auth-photo" />
       <h1>החלפונים</h1>
       <p className="muted">תקציב, מטלות וקופות לכל המשפחה</p>
       <form className="card" onSubmit={submit}>
