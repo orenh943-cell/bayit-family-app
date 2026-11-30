@@ -183,6 +183,17 @@ export default function Chores() {
             </div>
           ))}
       </section>
+      {parent && d.chores.some(c => c.active === false) && (
+        <details className="card">
+          <summary><b>מטלות שהוסרו ({d.chores.filter(c => c.active === false).length})</b></summary>
+          {d.chores.filter(c => c.active === false).map(c => (
+            <div key={c.id} className="row between line">
+              <span>{c.title}<div className="muted small">{isShared(c) ? (c.assignees || []).map(id => memberName(d, id)).join(', ') : memberName(d, c.assigned_to)}</div></span>
+              <button className="btn small" onClick={() => act(() => api.update('chores', c.id, { active: true }), 'המטלה חזרה לרשימה')}>↩ להחזיר</button>
+            </div>
+          ))}
+        </details>
+      )}
       {parent && <RewardsInfo />}
       {editing && <ChoreForm chore={editing} onClose={() => setEditing(null)} />}
     </div>
