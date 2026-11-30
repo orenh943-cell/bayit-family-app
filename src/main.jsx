@@ -1,8 +1,25 @@
+import { Component } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 
-createRoot(document.getElementById('root')).render(<App />)
+// If anything crashes, show what happened instead of a blank screen.
+class Boundary extends Component {
+  state = { err: null }
+  static getDerivedStateFromError(err) { return { err } }
+  render() {
+    if (!this.state.err) return this.props.children
+    return (
+      <div className="splash">
+        <b>משהו השתבש בתצוגה</b>
+        <small dir="ltr" style={{ maxWidth: 360, overflowWrap: 'anywhere' }}>{String(this.state.err?.message || this.state.err)}</small>
+        <button className="btn primary" onClick={() => location.reload()}>טעינה מחדש</button>
+      </div>
+    )
+  }
+}
+
+createRoot(document.getElementById('root')).render(<Boundary><App /></Boundary>)
 
 // Installed home-screen apps rarely reload on their own: check for a new version
 // whenever the app comes back to the foreground (and every few minutes) and reload into it.
