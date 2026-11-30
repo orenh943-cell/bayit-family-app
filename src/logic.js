@@ -31,7 +31,9 @@ export function visibleMembers(me, members) { return members.filter(m => canSeeM
 export function canSeeFund(me, f) {
   return isAdmin(me) || f.owner_id === me.id || (f.members || []).includes(me.id) || vis(me).funds.includes(f.id)
 }
-export function canSeeChore(me, c) { return isParent(me) || c.assigned_to === me.id || vis(me).chores === 'all' }
+export const isShared = c => (c.assignees || []).length > 0
+export const choreFor = (c, id) => c.assigned_to === id || (c.assignees || []).includes(id)
+export function canSeeChore(me, c) { return isParent(me) || choreFor(c, me.id) || vis(me).chores === 'all' }
 
 // Same rules the database enforces with RLS; applied here too so demo mode behaves identically.
 export function filterForViewer(d, me) {
@@ -45,7 +47,7 @@ export function filterForViewer(d, me) {
     fixed_expenses: canSeeHousehold(me) ? d.fixed_expenses : [],
     expenses: d.expenses.filter(e => (e.member_id ? canSeeMember(me, e.member_id) : canSeeHousehold(me))),
     chores: d.chores.filter(c => canSeeChore(me, c)),
-    completions: d.completions.filter(c => isParent(me) || canSeeMember(me, c.member_id)),
+    completions: d.completions.filter(c => isParent(me) || canSeeMember(me, c.member_id) || d.chores.some(ch => ch.id === c.chore_id && (ch.assignees || []).includes(me.id))),
     funds,
     fund_tx: d.fund_tx.filter(t => fundIds.has(t.fund_id)),
   }

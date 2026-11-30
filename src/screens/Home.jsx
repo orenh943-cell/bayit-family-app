@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp, Progress, Money, Avatar, Empty } from '../ui.jsx'
 import { memberMonth, householdMonth, visibleMembers, canSeeHousehold, canSeeIncomes, settingsOf, isParent, isAdmin,
-  fundBalance, prevMonth, monthName, ils, num, choreCompletion, categoryOf, memberName } from '../logic.js'
+  fundBalance, prevMonth, monthName, ils, num, choreCompletion, categoryOf, memberName, choreFor } from '../logic.js'
 import { Approvals, ChoreRow } from './Chores.jsx'
 import { CloseMonth, FixedForm } from './Manage.jsx'
 import { Modal, MoneyInput } from '../ui.jsx'
@@ -15,7 +15,7 @@ export default function Home() {
   const warn = num(s.alert_pct) || 80
   const mine = memberMonth(d, me.id, month)
   const others = visibleMembers(me, d.members).filter(m => m.id !== me.id)
-  const myChores = d.chores.filter(c => c.active !== false && c.assigned_to === me.id)
+  const myChores = d.chores.filter(c => c.active !== false && choreFor(c, me.id))
     .filter(c => !(c.recurrence === 'once' && choreCompletion(d, c)?.status === 'approved'))
   const myFunds = d.funds.filter(f => f.owner_id === me.id || (f.members || []).includes(me.id))
   const pm = prevMonth(month)

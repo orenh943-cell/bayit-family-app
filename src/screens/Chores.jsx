@@ -1,24 +1,29 @@
 import { useState } from 'react'
 import { useApp, Modal, Field, Empty, Chips, Avatar } from '../ui.jsx'
 import { api } from '../store.js'
-import { isParent, choreCompletion, periodKey, RECURRENCE, curMonth as monthKey, ils, settingsOf, householdMonth, num, memberName } from '../logic.js'
+import { isParent, choreCompletion, periodKey, RECURRENCE, curMonth as monthKey, ils, settingsOf, householdMonth, num, memberName, isShared, choreFor } from '../logic.js'
 import { approveCompletion } from '../actions.js'
 
 export function ChoreRow({ chore, showWho }) {
   const { d, me, act } = useApp()
   const comp = choreCompletion(d, chore)
   const reward = d.rewards.find(r => r.id === chore.reward_id)
-  const canMark = chore.assigned_to === me.id || isParent(me)
-  const who = d.members.find(m => m.id === chore.assigned_to)
+  const shared = isShared(chore)
+  // A shared chore can only be marked by one of its kids; the first one to mark it takes it.
+  const canMark = shared ? (chore.assignees || []).includes(me.id) : (chore.assigned_to === me.id || isParent(me))
+  const who = d.members.find(m => m.id === (shared ? comp?.member_id : chore.assigned_to))
+  const sharedNames = shared ? (chore.assignees || []).map(id => memberName(d, id)).join(', ') : ''
 
   function done() {
-    return act(() => api.insert('completions', { chore_id: chore.id, member_id: chore.assigned_to, period: periodKey(chore), status: 'pending', month: monthKey() }),
-      isParent(me) ? 'סומן כבוצע' : 'מעולה! ההורים יקבלו בקשה לאשר')
+    return act(() => api.insert('completions', { chore_id: chore.id, member_id: shared ? me.id : chore.assigned_to, period: periodKey(chore), status: 'pending', month: monthKey() }),
+      isParent(me) && !shared ? 'סומן כבוצע' : 'מעולה! ההורים יקבלו בקשה לאשר')
+      .catch(() => {})
   }
   function undo() { return act(() => api.remove('completions', comp.id)) }
 
   let status
   if (!comp) status = canMark ? <button className="btn small primary" onClick={done}>בוצע ✓</button> : <span className="pill">לביצוע</span>
+  else if (shared && comp.member_id !== me.id && !isParent(me)) status = <span className="pill">{memberName(d, comp.member_id)} כבר ביצע/ה</span>
   else if (comp.status === 'pending') status = (
     <span className="row gap">
       <span className="pill warn">ממתין לאישור</span>
@@ -33,7 +38,7 @@ export function ChoreRow({ chore, showWho }) {
       {showWho && <Avatar m={who} size={28} />}
       <div className="grow">
         <b>{chore.title}</b>
-        <div className="muted small">{RECURRENCE[chore.recurrence]}{reward ? ` · פרס: ${reward.title}` : ''}{showWho && who ? ` · ${who.name}` : ''}</div>
+        <div className="muted small">{shared && '🏁 כל הקודם זוכה · '}{RECURRENCE[chore.recurrence]}{reward ? ` · פרס: ${reward.title}` : ''}{shared ? ` · ${sharedNames}${comp ? ` · בוצע ע"י ${memberName(d, comp.member_id)}` : ''}` : showWho && who ? ` · ${who.name}` : ''}</div>
       </div>
       {status}
     </div>
@@ -72,7 +77,7 @@ export function Approvals() {
             {over && <p className="alert warn small">הפרס גדול ממה שנשאר בקופת הפרסים.</p>}
             <div className="row gap">
               <button className="btn small primary" onClick={() => act(() => approveCompletion(d, me, c, reward), reward ? `אושר! ${reward.title}` : 'אושר')}>אישור</button>
-              <button className="btn small" onClick={() => act(() => api.update('completions', c.id, { status: 'rejected', reviewed_by: me.id }), 'סומן כלא אושר')}>לא בוצע</button>
+              <button className="btn small" onClick={() => act(() => (isShared(chore || {}) ? api.remove('completions', c.id) : api.update('completions', c.id, { status: 'rejected', reviewed_by: me.id })), isShared(chore || {}) ? 'לא אושר. המטלה פתוחה שוב לכולם' : 'סומן כלא אושר')}>לא בוצע</button>
             </div>
           </div>
         )
@@ -87,9 +92,9 @@ export default function Chores() {
   const [editing, setEditing] = useState(null)
   const parent = isParent(me)
   const active = d.chores.filter(c => c.active !== false)
-  const mine = active.filter(c => c.assigned_to === me.id)
+  const mine = active.filter(c => choreFor(c, me.id))
   const shown = view === 'mine' ? mine : active
-  const canSeeAll = active.some(c => c.assigned_to !== me.id)
+  const canSeeAll = active.some(c => !choreFor(c, me.id))
 
   return (
     <div className="stack">
@@ -132,11 +137,15 @@ function ChoreForm({ chore, onClose }) {
   const [newDest, setNewDest] = useState('savings')
   const [title, setTitle] = useState(chore.title || '')
   const [assigned, setAssigned] = useState(chore.assigned_to || d.members.find(m => m.role === 'child')?.id || d.members[0]?.id)
+  const [shared, setShared] = useState(isShared(chore))
+  const [many, setMany] = useState(chore.assignees?.length ? chore.assignees : d.members.filter(m => m.role === 'child').map(m => m.id))
+  const toggle = id => setMany(many.includes(id) ? many.filter(x => x !== id) : [...many, id])
   const [rec, setRec] = useState(chore.recurrence || 'daily')
   const [reward, setReward] = useState(chore.reward_id || (d.rewards.length ? '' : (me.role === 'admin' ? 'new' : '')))
 
   async function save(e) {
     e.preventDefault()
+    if (shared && !many.length) return
     await act(async () => {
       let rewardId = reward && reward !== 'new' ? reward : null
       if (reward === 'new' && num(newAmount) > 0) {
@@ -144,7 +153,9 @@ function ChoreForm({ chore, onClose }) {
         const existing = d.rewards.find(r => num(r.amount) === a && r.destination === newDest)
         rewardId = existing ? existing.id : (await api.insert('rewards', { title: `${a} ₪ ${newDest === 'savings' ? 'לחיסכון' : 'לתקציב'}`, amount: a, destination: newDest })).id
       }
-      const row = { title: title.trim(), assigned_to: assigned, recurrence: rec, reward_id: rewardId, active: true }
+      const row = shared
+        ? { title: title.trim(), assigned_to: null, assignees: many, recurrence: rec, reward_id: rewardId, active: true }
+        : { title: title.trim(), assigned_to: assigned, assignees: [], recurrence: rec, reward_id: rewardId, active: true }
       return chore.id ? api.update('chores', chore.id, row) : api.insert('chores', row)
     }, 'המטלה נשמרה')
     onClose()
@@ -154,7 +165,12 @@ function ChoreForm({ chore, onClose }) {
       <form className="stack" onSubmit={save}>
         <Field label="מה צריך לעשות"><input required value={title} onChange={e => setTitle(e.target.value)} placeholder="לסדר את החדר" /></Field>
         <div className="field"><span className="field-label">למי</span>
-          <Chips options={d.members.map(m => ({ value: m.id, label: m.name }))} value={assigned} onChange={setAssigned} /></div>
+          <Chips options={[{ value: 'one', label: 'לאחד' }, { value: 'shared', label: '🏁 לכמה, כל הקודם זוכה' }]} value={shared ? 'shared' : 'one'} onChange={v => setShared(v === 'shared')} />
+          {shared
+            ? <><div className="chips">{d.members.map(m => <button type="button" key={m.id} className={'chip' + (many.includes(m.id) ? ' on' : '')} onClick={() => toggle(m.id)}>{m.name}</button>)}</div>
+                <span className="hint">המטלה מופיעה לכל מי שסימנת. הראשון שמסמן "בוצע" לוקח אותה, והיא נסגרת לשאר.</span></>
+            : <Chips options={d.members.map(m => ({ value: m.id, label: m.name }))} value={assigned} onChange={setAssigned} />}
+        </div>
         <div className="field"><span className="field-label">תדירות</span>
           <Chips options={Object.entries(RECURRENCE).map(([value, label]) => ({ value, label }))} value={rec} onChange={setRec} /></div>
         <Field label="פרס על ביצוע">

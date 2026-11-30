@@ -108,6 +108,7 @@ create table if not exists chores (
   family_id uuid not null references families on delete cascade,
   title text not null,
   assigned_to uuid references members on delete cascade,
+  assignees jsonb not null default '[]',   -- shared chore: first to finish wins
   recurrence text not null default 'once' check (recurrence in ('once','daily','weekly')),
   reward_id uuid references rewards on delete set null,
   active boolean not null default true,
@@ -281,10 +282,13 @@ create policy exp_insert on expenses for insert with check (family_id = my_famil
 create policy exp_update on expenses for update using (family_id = my_family() and (is_admin() or member_id = my_member_id()));
 create policy exp_delete on expenses for delete using (family_id = my_family() and (is_admin() or member_id = my_member_id()));
 
-create policy cho_read on chores for select using (family_id = my_family() and (can_see_all_chores() or assigned_to = my_member_id()));
+create policy cho_read on chores for select using (family_id = my_family()
+  and (can_see_all_chores() or assigned_to = my_member_id() or assignees ? my_member_id()::text));
 create policy cho_write on chores for all using (family_id = my_family() and is_parent()) with check (family_id = my_family() and is_parent());
 
-create policy com_read on completions for select using (family_id = my_family() and (is_parent() or can_see_member(member_id)));
+create policy com_read on completions for select using (family_id = my_family()
+  and (is_parent() or can_see_member(member_id)
+       or exists (select 1 from chores c where c.id = chore_id and c.assignees ? my_member_id()::text)));
 create policy com_insert on completions for insert with check (family_id = my_family() and status = 'pending' and (member_id = my_member_id() or is_parent()));
 create policy com_update on completions for update using (family_id = my_family() and is_parent());
 create policy com_delete on completions for delete using (family_id = my_family() and (is_parent() or (member_id = my_member_id() and status = 'pending')));
