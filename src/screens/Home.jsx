@@ -117,7 +117,7 @@ function HouseholdCard() {
       <div className="grid2">
         {canSeeIncomes(me) && <Stat label="הכנסות החודש" v={h.income} />}
         <Stat label="תקציבים לבני המשפחה" v={h.memberBudgets} />
-        <Stat label="הוצאות קבועות" v={fixedPosted} sub="לחיצה לפירוט ועריכה" onClick={() => setOpenFixed(true)} />
+        <Stat label="הוצאות קבועות" v={fixedPosted + h.envBudget} sub={h.envBudget ? 'כולל תקציבים משותפים · פירוט' : 'לחיצה לפירוט ועריכה'} onClick={() => setOpenFixed(true)} />
         <Stat label="הוצאות בית אחרות" v={h.householdExp - fixedPostedHome} />
         <Stat label="קופת פרסים (נשאר)" v={h.rewardPool - h.rewardsUsed} sub={`ירד ${ils(h.rewardsUsed)} מתוך ${ils(h.rewardPool)} · פירוט`} onClick={() => setOpenPool(true)} />
         {canSeeIncomes(me) && <Stat label="פנוי כרגע" v={h.free} accent />}
@@ -147,7 +147,8 @@ function FixedMonthModal({ onClose }) {
     return act(() => api.insert('expenses', { member_id: f.member_id || null, amount: value, category_id: f.category_id, date: dateFor(f), month, note: note || f.title, fixed_id: f.id, created_by: me.id }), 'עודכן לחודש הזה')
   }
 
-  const total = list.reduce((a, f) => { const c = charge(f); return a + num(c ? c.amount : f.amount) }, 0)
+  const envs = (d.envelopes || []).filter(v => v.active !== false)
+  const total = list.reduce((a, f) => { const c = charge(f); return a + num(c ? c.amount : f.amount) }, 0) + envs.reduce((a, v) => a + num(v.amount), 0)
   return (
     <Modal title={`הוצאות קבועות · ${monthName(month)}`} onClose={onClose}>
       <div className="stack">
@@ -187,6 +188,14 @@ function FixedMonthModal({ onClose }) {
             </div>
           )
         })}
+        {envs.length > 0 && <div className="card tight">
+          {envs.map(v => { const m = envelopeMonth(d, v.id, month); return (
+        <div key={v.id} className="row between line">
+          <span>{v.icon} {v.name}<div className="muted small">תקציב משותף · יצא {ils(m.spent)} · {m.left >= 0 ? `נשאר ${ils(m.left)}` : `חריגה ${ils(-m.left)}`}</div></span>
+          <Money v={v.amount} />
+        </div>) })}
+          <span className="muted small">תקציב משותף יורד במהלך החודש. מה שנשאר בסוף החודש עובר לחיסכון, וחריגה מקטינה את החיסכון.</span>
+        </div>}
         <div className="row between split-total"><span>סה"כ החודש</span><Money v={total} /></div>
         {admin && <button className="btn primary wide" onClick={() => setForm({})}>＋ הוספת הוצאה קבועה</button>}
         <p className="muted small">"סכום אחר" ו"לבטל" משנים רק את החודש הזה. "עריכה קבועה" משנה מכאן והלאה.</p>
@@ -227,9 +236,9 @@ function FixedCard() {
   const { d, me, month } = useApp()
   const [open, setOpen] = useState(false)
   const list = d.fixed_expenses.filter(f => f.active !== false).sort((a, b) => num(a.day) - num(b.day))
-  if (!list.length) return null
-  const posted = f => d.expenses.some(e => e.fixed_id === f.id && e.month === month)
-  const total = list.reduce((a, f) => a + num(f.amount), 0)
+  const envs = (d.envelopes || []).filter(v => v.active !== false)
+  if (!list.length && !envs.length) return null
+  const total = list.reduce((a, f) => a + num(f.amount), 0) + envs.reduce((a, v) => a + num(v.amount), 0)
   return (
     <section className="card">
       <div className="row between"><h2>הוצאות קבועות החודש</h2>{isAdmin(me) && <button className="link" onClick={() => setOpen(true)}>עריכה</button>}</div>
@@ -240,6 +249,11 @@ function FixedCard() {
           <Money v={f.amount} />
         </div>
       ))}
+      {envs.map(v => { const m = envelopeMonth(d, v.id, month); return (
+        <div key={v.id} className="row between line">
+          <span>{v.icon} {v.name}<div className="muted small">תקציב משותף · יצא {ils(m.spent)} · {m.left >= 0 ? `נשאר ${ils(m.left)}` : `חריגה ${ils(-m.left)}`}</div></span>
+          <Money v={v.amount} />
+        </div>) })}
       <div className="row between split-total"><span>סה"כ</span><Money v={total} /></div>
     </section>
   )

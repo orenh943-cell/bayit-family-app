@@ -4,6 +4,21 @@ import { filterForViewer, isAdmin, isParent, curMonth, START_MONTH } from './log
 
 // Anything entered before the start month (e.g. set up in November) counts as the start month,
 // so nothing the family entered disappears. Nothing is changed in the database.
+// A fixed expense with the same name as a shared budget (e.g. "קניות") is that budget:
+// it is reserved once, through the shared budget, and never posted as a separate charge.
+const norm = s => (s || '').trim().replace(/\s+/g, ' ').toLowerCase()
+function linkEnvelopes(d) {
+  const names = (d.envelopes || []).filter(v => v.active !== false).map(v => norm(v.name)).filter(Boolean)
+  if (!names.length) return d
+  const linked = new Set(d.fixed_expenses.filter(f => names.includes(norm(f.title))).map(f => f.id))
+  if (!linked.size) return d
+  return {
+    ...d,
+    fixed_expenses: d.fixed_expenses.map(f => (linked.has(f.id) ? { ...f, active: false, linked_envelope: true } : f)),
+    expenses: d.expenses.filter(e => !linked.has(e.fixed_id)),
+  }
+}
+
 function normalizeMonths(d) {
   if (!START_MONTH) return d
   const fix = rows => (rows || []).map(r => (r.month && r.month < START_MONTH ? { ...r, month: START_MONTH } : r))
@@ -51,7 +66,7 @@ export default function App() {
   }, [])
 
   const reload = useCallback(async () => {
-    try { setRaw(normalizeMonths(await api.loadAll())); setError(null) } catch (e) { setError(e.message) }
+    try { setRaw(linkEnvelopes(normalizeMonths(await api.loadAll()))); setError(null) } catch (e) { setError(e.message) }
   }, [])
 
   useEffect(() => { if (session) reload() }, [session, reload])

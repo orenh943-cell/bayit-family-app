@@ -153,10 +153,9 @@ function Money_() {
       <h2>חלוקת הכסף החודש</h2>
       <div className="split">
         <SplitRow label="הכנסות" v={h.income} />
-        <SplitRow label="הוצאות קבועות" v={-h.fixedPlanned} />
+        <SplitRow label={h.envBudget ? 'הוצאות קבועות (כולל תקציבים משותפים)' : 'הוצאות קבועות'} v={-(h.fixedPlanned + h.envBudget)} />
         <SplitRow label="תקציבים לבני המשפחה" v={-h.memberBudgets} />
         <SplitRow label="קופת פרסים" v={-h.rewardPool} />
-        {h.envBudget > 0 && <SplitRow label="תקציבים משותפים" v={-h.envBudget} />}
         <SplitRow label="נשאר לא מחולק (לבית ולחיסכון)" v={h.plannedFree} total />
       </div>
     </section>
@@ -239,9 +238,10 @@ function EnvelopeForm({ v, onClose }) {
 }
 
 function Fixed() {
-  const { d, act } = useApp()
+  const { d, act, month } = useApp()
   const [edit, setEdit] = useState(null)
   const list = d.fixed_expenses.filter(f => f.active !== false)
+  const envs = (d.envelopes || []).filter(v => v.active !== false)
   return (
     <section className="card">
       <div className="row between"><h2>הוצאות קבועות</h2><button className="btn small primary" onClick={() => setEdit({})}>＋ הוספה</button></div>
@@ -253,7 +253,13 @@ function Fixed() {
           <Money v={f.amount} />
         </button>
       ))}
-      <div className="row between split-total"><span>סה"כ בחודש</span><Money v={sum(list, f => f.amount)} /></div>
+      {envs.map(v => { const m = envelopeMonth(d, v.id, month); return (
+        <div key={v.id} className="row between line">
+          <span>{v.icon} {v.name}<div className="muted small">תקציב משותף · יצא {ils(m.spent)} · {m.left >= 0 ? `נשאר ${ils(m.left)}` : `חריגה ${ils(-m.left)}`}</div></span>
+          <Money v={v.amount} />
+        </div>) })}
+      {envs.length > 0 && <p className="muted small">תקציבים משותפים נערכים בלשונית "🛒 תקציבים משותפים".</p>}
+      <div className="row between split-total"><span>סה"כ בחודש</span><Money v={sum(list, f => f.amount) + sum(envs, v => v.amount)} /></div>
       {edit && <FixedForm f={edit} onClose={() => setEdit(null)} />}
     </section>
   )
@@ -282,6 +288,10 @@ export function FixedForm({ f, onClose }) {
         <div className="field"><span className="field-label">על חשבון</span>
           <Chips options={[{ value: '', label: 'הבית' }, ...d.members.map(m => ({ value: m.id, label: m.name }))]} value={member} onChange={setMember} /></div>
         <button className="btn primary wide">שמירה</button>
+        {f.id && <button type="button" className="btn wide" onClick={() => act(async () => {
+          await api.insert('envelopes', { name: f.title, icon: '🛒', amount: num(f.amount), category_id: f.category_id, members: d.members.map(m => m.id), active: true })
+          return api.update('fixed_expenses', f.id, { active: false })
+        }, 'הפך לתקציב משותף. אפשר לבחור מי משתמש בו בלשונית תקציבים משותפים').then(onClose)}>🛒 להפוך לתקציב משותף (יורד במהלך החודש)</button>}
         {f.id && <button type="button" className="btn danger wide" onClick={() => act(() => api.update('fixed_expenses', f.id, { active: false }), 'הוסר').then(onClose)}>הסרה</button>}
       </form>
     </Modal>
@@ -406,6 +416,11 @@ export function CloseMonth({ month, onClose }) {
             <span className={mm.left < 0 ? 'neg' : 'pos'}>{mm.left > 0 ? `${ils(mm.left)} לחיסכון האישי` : mm.left < 0 ? `חריגה ${ils(-mm.left)}` : 'אין יתרה'}</span>
           </div>
         ))}
+        {(d.envelopes || []).filter(v => v.active !== false).map(v => { const m = envelopeMonth(d, v.id, month); return (
+          <div key={v.id} className="row between line">
+            <span>{v.icon} {v.name}</span>
+            <span className={m.left < 0 ? 'neg' : 'pos'}>{m.left > 0 ? `נשאר ${ils(m.left)}, נכנס ליתרת הבית` : m.left < 0 ? `חריגה ${ils(-m.left)}, יורד מיתרת הבית` : 'נוצל בדיוק'}</span>
+          </div>) })}
         <div className="card">
           <div className="row between"><b>יתרת הבית</b><span className={householdLeft < 0 ? 'neg' : 'pos'}>{ils(householdLeft)}</span></div>
           {householdLeft > 0 && shared.length > 0 && (
