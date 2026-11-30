@@ -78,6 +78,19 @@ export async function parentDid(d, me, chore) {
   return api.update('completions', row.id, { status: 'approved', reward_amount: num(reward?.amount), destination: 'forfeit', reviewed_by: me.id })
 }
 
+// Reopen a chore marked by mistake: removes the completion (the reward pool is refunded automatically)
+// and, if the reward already went into savings, takes that deposit back out.
+export async function reopenChore(d, me, comp) {
+  if (comp.status === 'approved' && comp.destination === 'savings' && num(comp.reward_amount) > 0) {
+    const chore = d.chores.find(c => c.id === comp.chore_id)
+    const fund = personalFund(d, comp.member_id)
+    const tx = d.fund_tx.filter(t => t.type === 'reward' && t.fund_id === fund?.id && num(t.amount) === num(comp.reward_amount)
+      && (!chore || (t.note || '').includes(chore.title))).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0]
+    if (tx) { try { await api.remove('fund_tx', tx.id) } catch { /* only the admin can remove deposits */ } }
+  }
+  return api.remove('completions', comp.id)
+}
+
 // Month close: each member's unused budget goes to their personal savings,
 // and the household's leftover (plus unused reward pool) can go to a shared fund.
 export async function closeMonth(d, me, month, sharedFundId) {

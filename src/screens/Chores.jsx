@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp, Modal, Field, Empty, Chips, Avatar } from '../ui.jsx'
 import { api } from '../store.js'
 import { isParent, choreCompletion, periodKey, RECURRENCE, curMonth as monthKey, ils, settingsOf, householdMonth, num, memberName, isShared, choreFor } from '../logic.js'
-import { approveCompletion, parentDid } from '../actions.js'
+import { approveCompletion, parentDid, reopenChore } from '../actions.js'
 
 export function ChoreRow({ chore, showWho }) {
   const { d, me, act } = useApp()
@@ -40,6 +40,12 @@ export function ChoreRow({ chore, showWho }) {
   )
   else if (comp.status === 'approved') status = <span className="pill ok">אושר{num(comp.reward_amount) ? ` +${ils(comp.reward_amount)}` : ''}</span>
   else status = <span className="row gap"><span className="pill bad">לא אושר</span>{canMark && <button className="link small" onClick={undo}>לנסות שוב</button>}</span>
+
+  if (comp && isParent(me)) status = (
+    <span className="row gap wrap end">{status}
+      <button className="link small" onClick={() => act(() => reopenChore(d, me, comp), 'המטלה הוחזרה לביצוע')}>↩ החזרה</button>
+    </span>
+  )
 
   return (
     <div className="chore-line">
