@@ -114,3 +114,14 @@ export async function closeMonth(d, me, month, sharedFundId) {
   await api.insert('month_closes', { month, member_id: null, amount: householdLeft })
   return { results, householdLeft }
 }
+
+// Remove or restore a chore, remembering when it was removed so the statistics stop counting it from that day.
+// Works before supabase/chore-stats.sql is run too: then it saves without the date.
+export async function setChoreActive(chore, active) {
+  const patch = active ? { active: true, removed_at: null } : { active: false, removed_at: new Date().toISOString() }
+  try { return await api.update('chores', chore.id, patch) }
+  catch (e) {
+    if (!/removed_at/.test(e.message)) throw e
+    return api.update('chores', chore.id, { active })
+  }
+}

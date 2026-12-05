@@ -47,12 +47,14 @@ import Expenses, { ExpenseForm } from './screens/Expenses.jsx'
 import Chores from './screens/Chores.jsx'
 import Funds from './screens/Funds.jsx'
 import Manage from './screens/Manage.jsx'
+import Stats from './screens/Stats.jsx'
 
 const TABS = [
   { id: 'home', label: 'בית', icon: '🏠' },
   { id: 'expenses', label: 'הוצאות', icon: '💳' },
   { id: 'chores', label: 'מטלות', icon: '✅' },
   { id: 'funds', label: 'קופות', icon: '🐷' },
+  { id: 'stats', label: 'נתונים', icon: '📊' },
   { id: 'manage', label: 'ניהול', icon: '⚙️', admin: true },
 ]
 
@@ -145,6 +147,7 @@ export default function App() {
           {tab === 'expenses' && <Expenses />}
           {tab === 'chores' && <Chores />}
           {tab === 'funds' && <Funds />}
+          {tab === 'stats' && <Stats />}
           {tab === 'manage' && isAdmin(me) && <Manage />}
         </main>
         {(tab === 'home' || tab === 'expenses') && (
