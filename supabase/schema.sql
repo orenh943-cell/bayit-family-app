@@ -112,6 +112,7 @@ create table if not exists chores (
   recurrence text not null default 'once' check (recurrence in ('once','daily','weekly')),
   reward_id uuid references rewards on delete set null,
   active boolean not null default true,
+  removed_at timestamptz,
   created_at timestamptz default now()
 );
 

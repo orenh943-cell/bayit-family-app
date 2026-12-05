@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp, Modal, Field, Empty, Chips, Avatar } from '../ui.jsx'
 import { api } from '../store.js'
 import { isParent, choreCompletion, periodKey, RECURRENCE, curMonth as monthKey, ils, settingsOf, householdMonth, num, memberName, isShared, choreFor } from '../logic.js'
-import { approveCompletion, parentDid, reopenChore } from '../actions.js'
+import { approveCompletion, parentDid, reopenChore, setChoreActive } from '../actions.js'
 
 export function ChoreRow({ chore, showWho }) {
   const { d, me, act } = useApp()
@@ -189,7 +189,7 @@ export default function Chores() {
           {d.chores.filter(c => c.active === false).map(c => (
             <div key={c.id} className="row between line">
               <span>{c.title}<div className="muted small">{isShared(c) ? (c.assignees || []).map(id => memberName(d, id)).join(', ') : memberName(d, c.assigned_to)}</div></span>
-              <button className="btn small" onClick={() => act(() => api.update('chores', c.id, { active: true }), 'המטלה חזרה לרשימה')}>↩ להחזיר</button>
+              <button className="btn small" onClick={() => act(() => setChoreActive(c, true), 'המטלה חזרה לרשימה')}>↩ להחזיר</button>
             </div>
           ))}
         </details>
@@ -273,7 +273,7 @@ function ChoreForm({ chore, onClose }) {
           </div>
         )}
         <button className="btn primary wide">שמירה</button>
-        {chore.id && <button type="button" className="btn danger wide" onClick={() => act(() => api.update('chores', chore.id, { active: false }), 'המטלה הוסרה').then(onClose)}>הסרת המטלה</button>}
+        {chore.id && <button type="button" className="btn danger wide" onClick={() => act(() => setChoreActive(chore, false), 'המטלה הוסרה').then(onClose)}>הסרת המטלה</button>}
       </form>
     </Modal>
   )
