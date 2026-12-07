@@ -63,6 +63,21 @@ export function seedDemo(uid) {
   const completions = [
     base({ chore_id: chores[3].id, member_id: itay.id, period: 'once', status: 'pending', reward_amount: 0, destination: null, month: m }),
   ]
+  // Three weeks of history so the statistics screen has something to show.
+  const ago = n => new Date(now.getFullYear(), now.getMonth(), now.getDate() - n)
+  for (const c of chores.slice(0, 3)) c.created_at = ago(21).toISOString()
+  const did = (chore, kid, date, period, amount, destination = 'budget') => completions.push(base({ chore_id: chore.id, member_id: kid.id,
+    period, status: 'approved', reward_amount: amount, destination, month: monthKey(date), created_at: date.toISOString() }))
+  for (let n = 1; n <= 21; n++) {
+    const date = ago(n)
+    if (n % 3 !== 0) did(chores[0], itay, date, dateStr(date), 5)
+    if (n % 5 !== 0) did(chores[1], noa, date, dateStr(date), 5)
+    else if (n === 10) did(chores[1], dad, date, dateStr(date), 5, 'forfeit')
+  }
+  for (const n of [7, 14, 21]) {
+    const date = ago(n); const sun = new Date(date); sun.setDate(date.getDate() - date.getDay())
+    if (n !== 14) did(chores[2], noa, date, 'w' + dateStr(sun), 20)
+  }
 
   const fNoa = base({ name: 'החיסכון של נועה', emoji: '🐷', kind: 'personal', owner_id: noa.id, members: [], target: 1000, deadline: null })
   const fItay = base({ name: 'החיסכון של איתי', emoji: '🐷', kind: 'personal', owner_id: itay.id, members: [], target: 500, deadline: null })
