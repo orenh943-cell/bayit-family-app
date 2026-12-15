@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useApp, Modal, Field, MoneyInput, Money, Empty, Chips, Avatar } from '../ui.jsx'
+import { useApp, Modal, Field, MoneyInput, Money, Empty, Chips, Avatar, PlanDiff } from '../ui.jsx'
 import { api } from '../store.js'
 import { visibleMembers, canSeeHousehold, canSeeFixed, isAdmin, monthKey, clampMonth, START_MONTH, dateStr, prevMonth, nextMonth, monthName, sum, ils,
   categoryOf, memberName, num } from '../logic.js'
@@ -75,10 +75,41 @@ export default function Expenses() {
         </section>
       ))}
 
-      {open && (
-        <Modal title={open.note || 'הוצאה'} onClose={() => setOpen(null)}>
+      {open && <ExpenseDetails e={d.expenses.find(x => x.id === open.id) || open} onClose={() => setOpen(null)} />}
+    </div>
+  )
+}
+
+// Tap an expense: see it, change how much actually came out (for a fixed charge the planned amount stays), or delete it.
+function ExpenseDetails({ e: open, onClose }) {
+  const { d, me, act } = useApp()
+  const [editing, setEditing] = useState(false)
+  const [amount, setAmount] = useState(String(open.amount))
+  const canEdit = isAdmin(me) || (open.member_id && open.member_id === me.id)
+  const fixed = open.fixed_id ? d.fixed_expenses.find(f => f.id === open.fixed_id) : null
+  const setOpen = () => onClose()
+  function saveAmount(ev) {
+    ev.preventDefault()
+    if (amount === '' || num(amount) < 0) return
+    act(() => api.update('expenses', open.id, { amount: num(amount) }), 'הסכום עודכן').then(() => setEditing(false))
+  }
+  return (
+        <Modal title={open.note || 'הוצאה'} onClose={onClose}>
           <div className="stack">
-            <div className="row between"><span>סכום</span><Money v={open.amount} className="big" /></div>
+            {fixed && <div className="row between"><span>מתוכנן</span><span className="money">{ils(fixed.amount)}</span></div>}
+            <div className="row between"><span>{fixed ? 'יצא בפועל' : 'סכום'}</span><Money v={open.amount} className="big" /></div>
+            {fixed && <PlanDiff planned={fixed.amount} actual={open.amount} />}
+            {canEdit && (editing
+              ? <form className="stack" onSubmit={saveAmount}>
+                  <Field label={fixed ? `כמה יצא בפועל? (מתוכנן ${ils(fixed.amount)})` : 'סכום חדש (₪)'}>
+                    <MoneyInput value={amount} onChange={setAmount} autoFocus />
+                  </Field>
+                  <div className="row gap">
+                    <button className="btn primary">שמירה</button>
+                    <button type="button" className="btn" onClick={() => { setEditing(false); setAmount(String(open.amount)) }}>ביטול</button>
+                  </div>
+                </form>
+              : <button className="btn" onClick={() => setEditing(true)}>✏️ {fixed ? 'לשנות כמה יצא בפועל' : 'לשנות סכום'}</button>)}
             <div className="row between"><span>קטגוריה</span><span>{categoryOf(d, open.category_id).icon} {categoryOf(d, open.category_id).name}</span></div>
             <div className="row between"><span>של</span><span>{memberName(d, open.member_id)}</span></div>
             <div className="row between"><span>תאריך</span><span>{new Date(open.date).toLocaleDateString('he-IL')}</span></div>
@@ -86,10 +117,9 @@ export default function Expenses() {
             {(isAdmin(me) || open.member_id === me.id) && (
               <button className="btn danger" onClick={() => act(() => api.remove('expenses', open.id), 'ההוצאה נמחקה').then(() => setOpen(null))}>מחיקת ההוצאה</button>
             )}
+            {fixed && canEdit && <p className="muted small">השינוי הוא רק לחודש הזה. הסכום המתוכנן לא משתנה.</p>}
           </div>
         </Modal>
-      )}
-    </div>
   )
 }
 

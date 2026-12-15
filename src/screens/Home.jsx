@@ -5,7 +5,7 @@ import { memberMonth, householdMonth, visibleMembers, canSeeHousehold, canSeeFix
 import { Approvals, ChoreRow, MissedRewards, RewardPoolModal } from './Chores.jsx'
 import { ExpenseForm } from './Expenses.jsx'
 import { CloseMonth, FixedForm } from './Manage.jsx'
-import { Modal, MoneyInput } from '../ui.jsx'
+import { Modal, MoneyInput, PlanDiff } from '../ui.jsx'
 import { api } from '../store.js'
 import { dateStr, START_MONTH } from '../logic.js'
 
@@ -110,7 +110,6 @@ function HouseholdCard() {
   const [openPool, setOpenPool] = useState(false)
   const fixedExp = d.expenses.filter(e => e.fixed_id && e.month === month)
   const fixedPosted = fixedExp.reduce((a, e) => a + num(e.amount), 0)
-  const fixedPostedHome = fixedExp.filter(e => !e.member_id).reduce((a, e) => a + num(e.amount), 0)
   return (
     <section className="card">
       <h2>תמונת מצב של הבית</h2>
@@ -118,10 +117,10 @@ function HouseholdCard() {
         {canSeeIncomes(me) && <Stat label="הכנסות החודש" v={h.income} />}
         <Stat label="תקציבים לבני המשפחה" v={h.memberBudgets} />
         {canSeeFixed(me) && <Stat label="הוצאות קבועות" v={fixedPosted + h.envBudget} sub={h.envBudget ? 'כולל תקציבים משותפים · פירוט' : 'לחיצה לפירוט ועריכה'} onClick={() => setOpenFixed(true)} />}
-        <Stat label="הוצאות בית אחרות" v={h.householdExp - fixedPostedHome} />
+        <Stat label="הוצאות בית אחרות" v={h.otherHomeExp} />
         <Stat label="קופת פרסים (נשאר)" v={h.rewardPool - h.rewardsUsed} sub={`ירד ${ils(h.rewardsUsed)} מתוך ${ils(h.rewardPool)} · פירוט`} onClick={() => setOpenPool(true)} />
         {canSeeIncomes(me) && <Stat label="פנוי כרגע" v={h.free} accent />}
-        {canSeeIncomes(me) && <Stat label="צפי פנוי לסוף החודש" v={h.plannedFree - Math.max(0, h.householdExp - h.fixedPlanned)} />}
+        {canSeeIncomes(me) && <Stat label="צפי פנוי לסוף החודש" v={h.forecastFree} sub={h.fixedExpected !== h.fixedPlanned ? `לפי מה שיצא בפועל בהוצאות הקבועות` : undefined} />}
       </div>
       {openFixed && <FixedMonthModal onClose={() => setOpenFixed(false)} />}
       {openPool && <RewardPoolModal onClose={() => setOpenPool(false)} />}
@@ -164,14 +163,18 @@ function FixedMonthModal({ onClose }) {
                 <span className={skipped ? 'muted' : 'money'}>{skipped ? 'בוטל החודש' : ils(c ? c.amount : f.amount)}</span>
               </div>
               <div className="muted small">
-                {skipped ? `רגיל: ${ils(f.amount)}` : c ? `✓ נרשם${changed ? ` (רגיל: ${ils(f.amount)})` : ''}` : `יירשם ב-${f.day} לחודש`}
+                {skipped ? `מתוכנן: ${ils(f.amount)}` : c ? (changed ? `מתוכנן ${ils(f.amount)} · יצא בפועל ${ils(c.amount)}` : '✓ נרשם לפי המתוכנן') : `יירשם ב-${f.day} לחודש`}
                 {f.member_id ? ` · ${memberName(d, f.member_id)}` : ''}
               </div>
+              {changed && <PlanDiff planned={f.amount} actual={c.amount} />}
               {admin && editing === f.id && (
-                <form className="row gap" onSubmit={e => { e.preventDefault(); setThisMonth(f, num(amount)).then(() => setEditing(null)) }}>
+                <form className="stack" onSubmit={e => { e.preventDefault(); setThisMonth(f, num(amount)).then(() => setEditing(null)) }}>
+                  <span className="muted small">כמה יצא בפועל החודש? (מתוכנן: {ils(f.amount)})</span>
+                  <div className="row gap">
                   <MoneyInput value={amount} onChange={setAmount} autoFocus />
                   <button className="btn small primary">שמירה</button>
                   <button type="button" className="btn small" onClick={() => setEditing(null)}>ביטול</button>
+                  </div>
                 </form>
               )}
               {admin && editing !== f.id && (
@@ -179,7 +182,7 @@ function FixedMonthModal({ onClose }) {
                   {skipped
                     ? <button className="btn small" onClick={() => setThisMonth(f, num(f.amount))}>להחזיר לחודש הזה</button>
                     : <>
-                      <button className="btn small" onClick={() => { setEditing(f.id); setAmount(String(c ? c.amount : f.amount)) }}>סכום אחר החודש</button>
+                      <button className="btn small" onClick={() => { setEditing(f.id); setAmount(String(c ? c.amount : f.amount)) }}>✏️ כמה יצא בפועל</button>
                       <button className="btn small" onClick={() => setThisMonth(f, 0, `${f.title} (בוטל החודש)`)}>לבטל החודש</button>
                     </>}
                   <button className="link small" onClick={() => setForm(f)}>עריכה קבועה</button>
@@ -198,7 +201,7 @@ function FixedMonthModal({ onClose }) {
         </div>}
         <div className="row between split-total"><span>סה"כ החודש</span><Money v={total} /></div>
         {admin && <button className="btn primary wide" onClick={() => setForm({})}>＋ הוספת הוצאה קבועה</button>}
-        <p className="muted small">"סכום אחר" ו"לבטל" משנים רק את החודש הזה. "עריכה קבועה" משנה מכאן והלאה.</p>
+        <p className="muted small">"כמה יצא בפועל" ו"לבטל" משנים רק את החודש הזה, והסכום המתוכנן נשאר. "עריכה קבועה" משנה את המתוכנן מכאן והלאה.</p>
       </div>
       {form && <FixedForm f={form} onClose={() => setForm(null)} />}
     </Modal>
@@ -238,17 +241,23 @@ function FixedCard() {
   const list = d.fixed_expenses.filter(f => f.active !== false).sort((a, b) => num(a.day) - num(b.day))
   const envs = (d.envelopes || []).filter(v => v.active !== false)
   if (!list.length && !envs.length) return null
-  const total = list.reduce((a, f) => a + num(f.amount), 0) + envs.reduce((a, v) => a + num(v.amount), 0)
+  const actualOf = f => { const c = d.expenses.find(e => e.fixed_id === f.id && e.month === month); return num(c ? c.amount : f.amount) }
+  const total = list.reduce((a, f) => a + actualOf(f), 0) + envs.reduce((a, v) => a + num(v.amount), 0)
   return (
     <section className="card">
-      <div className="row between"><h2>הוצאות קבועות החודש</h2>{isAdmin(me) && <button className="link" onClick={() => setOpen(true)}>עריכה</button>}</div>
+      <div className="row between"><h2>הוצאות קבועות החודש</h2>{isAdmin(me) && <button className="link" onClick={() => setOpen(true)}>עריכה / כמה יצא</button>}</div>
       {open && <FixedMonthModal onClose={() => setOpen(false)} />}
-      {list.map(f => (
-        <div key={f.id} className="row between line">
-          <span>{categoryOf(d, f.category_id).icon} {f.title}<div className="muted small">{(() => { const c = d.expenses.find(e => e.fixed_id === f.id && e.month === month); return !c ? `יירשם ב-${f.day} לחודש` : num(c.amount) === 0 ? 'בוטל החודש' : '✓ נרשם' })()}{f.member_id ? ` · ${memberName(d, f.member_id)}` : ''}</div></span>
-          <Money v={f.amount} />
-        </div>
-      ))}
+      {list.map(f => {
+        const c = d.expenses.find(e => e.fixed_id === f.id && e.month === month)
+        const changed = c && num(c.amount) !== 0 && num(c.amount) !== num(f.amount)
+        return (
+          <div key={f.id} className={'row between line' + (isAdmin(me) ? ' clickable' : '')} onClick={isAdmin(me) ? () => setOpen(true) : undefined}>
+            <span>{categoryOf(d, f.category_id).icon} {f.title}<div className="muted small">{!c ? `יירשם ב-${f.day} לחודש` : num(c.amount) === 0 ? 'בוטל החודש' : changed ? `מתוכנן ${ils(f.amount)}` : '✓ נרשם'}{f.member_id ? ` · ${memberName(d, f.member_id)}` : ''}</div>
+              {changed && <PlanDiff planned={f.amount} actual={c.amount} />}</span>
+            <Money v={c ? c.amount : f.amount} />
+          </div>
+        )
+      })}
       {envs.map(v => { const m = envelopeMonth(d, v.id, month); return (
         <div key={v.id} className="row between line">
           <span>{v.icon} {v.name}<div className="muted small">תקציב משותף · יצא {ils(m.spent)} · {m.left >= 0 ? `נשאר ${ils(m.left)}` : `חריגה ${ils(-m.left)}`}</div></span>
