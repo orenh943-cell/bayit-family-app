@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { ils } from './logic.js'
+import { ils, num } from './logic.js'
 
 export const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
@@ -55,4 +55,11 @@ export function Chips({ options, value, onChange }) {
       ))}
     </div>
   )
+}
+
+// Planned vs. what actually came out, e.g. electricity planned 2,500, came out 1,800: "700 less than planned".
+export function PlanDiff({ planned, actual }) {
+  const diff = num(planned) - num(actual)
+  if (!diff) return null
+  return <div className={'small ' + (diff > 0 ? 'pos' : 'neg')}>{diff > 0 ? `▼ ${ils(diff)} פחות מהמתוכנן` : `▲ ${ils(-diff)} יותר מהמתוכנן`}</div>
 }

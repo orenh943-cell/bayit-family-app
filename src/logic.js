@@ -93,10 +93,17 @@ export function householdMonth(d, month) {
   const envTaken = sum(envs, v => Math.max(num(v.amount), envelopeMonth(d, v.id, month).spent))
   const fixedPlanned = sum(d.fixed_expenses.filter(f => f.active !== false && !f.member_id), f => f.amount)
   const familyDeposits = sum(d.fund_tx.filter(t => !t.source_member && t.month === month && (t.type === 'deposit' || t.type === 'leftover')), t => t.amount)
+  // What the fixed charges actually cost this month: the posted amount when it was entered, otherwise the planned one.
+  const homeFixed = d.fixed_expenses.filter(f => f.active !== false && !f.member_id)
+  const postedOf = f => d.expenses.find(e => e.fixed_id === f.id && e.month === month)
+  const fixedExpected = sum(homeFixed, f => { const c = postedOf(f); return c ? c.amount : f.amount })
+  const fixedPostedHome = sum(d.expenses.filter(e => e.fixed_id && !e.member_id && !e.envelope_id && e.month === month), e => e.amount)
+  const otherHomeExp = householdExp - fixedPostedHome
   const plannedFree = income - memberBudgets - rewardPool - fixedPlanned - envBudget
+  const forecastFree = plannedFree + fixedPlanned - fixedExpected - otherHomeExp
   const free = income - memberBudgets - rewardPool - householdExp - familyDeposits - envTaken
   const envLeft = Math.max(0, envBudget - envSpent)
-  return { income, memberBudgets, rewardPool, rewardsUsed, householdExp, fixedPlanned, familyDeposits, plannedFree, free, envBudget, envSpent, envLeft }
+  return { income, memberBudgets, rewardPool, rewardsUsed, householdExp, fixedPlanned, fixedExpected, otherHomeExp, forecastFree, familyDeposits, plannedFree, free, envBudget, envSpent, envLeft }
 }
 
 export function envelopeMonth(d, envId, month) {
